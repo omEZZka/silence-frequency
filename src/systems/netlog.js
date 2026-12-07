@@ -14,7 +14,7 @@ export function initNetLog() {
       send(l, a);
     };
   }
-  window.addEventListener('error', (e) => send('EXC', [e.message, e.filename, e.lineno]));
+  window.addEventListener('error', (e) => send('EXC', [e.message, e.filename, e.lineno, (e.error && e.error.stack) || '']));
   window.addEventListener('unhandledrejection', (e) => send('REJ', [e.reason]));
   window.__send = send;
   return send;

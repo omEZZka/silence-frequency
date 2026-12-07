@@ -38,10 +38,6 @@ class Game {
     this.city = buildCity(scene, this.sky);
     this.colliders = this.city.colliders;
     this.makeEnv();
-    if (this.flags.includes('noenv')) this.gfx.scene.environment = null;
-    if (this.flags.includes('nobloom')) this.gfx.bloom.enabled = false;
-    if (this.flags.includes('nofinal')) this.gfx.final.enabled = false;
-    if (this.flags.includes('nomenu')) this.ui.show('menu', false);
     this.fx = new Fx(this.gfx);
     bindFxTime(FX);
     this.fx.setFires(this.city.fires);
@@ -50,6 +46,10 @@ class Game {
     this.audio = new AudioSys();
     this.ui = new UI();
     this.input = new Input(this.canvas, this.ui.e.stick, this.ui.e.stick.querySelector('i'));
+    if (this.flags.includes('noenv')) this.gfx.scene.environment = null;
+    if (this.flags.includes('nobloom')) this.gfx.bloom.enabled = false;
+    if (this.flags.includes('nofinal')) this.gfx.final.enabled = false;
+    if (this.flags.includes('nomenu')) this.ui.show('menu', false);
     this.cam = { yaw: 0, pitch: 0.42, dist: 9, cur: 9, shake: 0 };
     this._f = { x: 0, z: -1 };
     this.focus = new THREE.Vector3(-20, 0, -60);

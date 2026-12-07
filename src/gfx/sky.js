@@ -68,7 +68,7 @@ export class Sky {
             + vec3(0.22, 0.27, 0.36) * pow(md, 5.0) * 0.6
             + vec3(0.6, 0.7, 0.9) * uFlash;
           col += star * (1.0 - cover) * vec3(0.8, 0.9, 1.0) * 1.6;
-          float moon = smoothstep(0.9992, 0.9996, md) * vec3(2.4, 2.5, 2.7)
+          vec3 moon = smoothstep(0.9992, 0.9996, md) * vec3(2.4, 2.5, 2.7)
             + pow(md, 900.0) * vec3(0.5, 0.6, 0.8)
             + pow(md, 40.0) * vec3(0.05, 0.07, 0.11);
           col += moon * (1.0 - cover * 0.85);
