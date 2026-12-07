@@ -1,6 +1,6 @@
 node_modules/
 www/game.js
-www/_dbg.html
+www/_dbg_*.html
 android/.gradle/
 android/build/
 android/app/build/

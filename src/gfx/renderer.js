@@ -18,9 +18,9 @@ export const FX = {
 };
 
 export const QUALITY = [
-  { name: 'НИЗКОЕ', ratio: 0.7, shadows: false, shadowSize: 1024, bloom: false },
-  { name: 'СРЕДНЕЕ', ratio: 1.0, shadows: true, shadowSize: 1024, bloom: true },
-  { name: 'ВЫСОКОЕ', ratio: 1.4, shadows: true, shadowSize: 2048, bloom: true },
+  { name: 'НИЗКОЕ', ratio: 0.5, shadows: false, shadowSize: 1024, bloom: false },
+  { name: 'СРЕДНЕЕ', ratio: 0.85, shadows: true, shadowSize: 1024, bloom: true },
+  { name: 'ВЫСОКОЕ', ratio: 1.2, shadows: true, shadowSize: 2048, bloom: true },
 ];
 
 const FinalShader = {
@@ -100,13 +100,14 @@ export class Gfx {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.25;
+    r.toneMappingExposure = 1.05;
     r.setClearColor(0x05070a, 1);
+    r.info.autoReset = false;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1400);
     this.composer = new EffectComposer(r);
     this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.9, 0.8, 0.85);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 1.1);
     this.output = new OutputPass();
     this.final = new ShaderPass(FinalShader);
     this.composer.addPass(this.renderPass);
@@ -166,23 +167,37 @@ export class Gfx {
     u.uFade.value = FX.fade.value;
     u.uVoid.value = FX.voidAmt.value;
     u.uWhite.value = FX.white.value;
+    this.renderer.info.reset();
     this.composer.render(dt);
-    this._adapt(dt);
+    this._adapt();
   }
 
-  _adapt(dt) {
-    this._warm += dt;
-    if (this._warm < 4) return;
-    this._acc += dt;
+  _adapt() {
+    const now = performance.now();
+    if (this._last === undefined) {
+      this._last = now;
+      this._warm = now;
+      return;
+    }
+    const el = now - this._last;
+    this._last = now;
+    if (this.paused || now - this._warm < 8000 || el > 250) return;
+    this._acc += el / 1000;
     this._frames++;
-    if (this._acc >= 2.5) {
+    if (this._acc >= 3) {
       const fps = this._frames / this._acc;
       this._acc = 0;
       this._frames = 0;
-      if (fps < 26 && this.auto && this.q > 0) {
-        this.setQuality(this.q - 1);
-        this._warm = 0;
-        if (this.onDrop) this.onDrop(QUALITY[this.q].name);
+      if (fps < 40 && this.auto && this.q > 0) {
+        this._bad = (this._bad || 0) + 1;
+        if (this._bad >= 2) {
+          this._bad = 0;
+          this.setQuality(this.q - 1);
+          this._warm = now;
+          if (this.onDrop) this.onDrop(QUALITY[this.q].name);
+        }
+      } else {
+        this._bad = 0;
       }
     }
   }

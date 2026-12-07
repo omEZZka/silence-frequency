@@ -81,7 +81,7 @@ export function makeGroundTextures() {
   const R = rng(11);
   c.fillStyle = '#1c1e22';
   c.fillRect(0, 0, S, S);
-  r.fillStyle = '#a4a4a4';
+  r.fillStyle = '#c4c4c4';
   r.fillRect(0, 0, S, S);
   h.fillStyle = '#808080';
   h.fillRect(0, 0, S, S);
@@ -126,9 +126,9 @@ export function makeGroundTextures() {
         const py = y + oy;
         if (px < -rad || px > S + rad || py < -rad || py > S + rad) continue;
         const g = r.createRadialGradient(px, py, rad * 0.15, px, py, rad);
-        g.addColorStop(0, 'rgba(8,8,8,0.97)');
-        g.addColorStop(0.65, 'rgba(18,18,18,0.8)');
-        g.addColorStop(1, 'rgba(160,160,160,0)');
+        g.addColorStop(0, 'rgba(58,58,58,0.95)');
+        g.addColorStop(0.65, 'rgba(72,72,72,0.8)');
+        g.addColorStop(1, 'rgba(190,190,190,0)');
         r.fillStyle = g;
         r.beginPath();
         r.arc(px, py, rad, 0, 6.3);
@@ -502,7 +502,8 @@ export function makeConeMaterial(color = 0xffa64d, power = 1.0) {
       void main() {
         float f = abs(dot(normalize(vN), normalize(vV)));
         float a = pow(f, 1.6) * pow(vUv.y, 1.4) * uPower;
-        a *= exp(-length(vV) * 0.012);
+        a *= exp(-length(vV) * 0.028);
+        a *= smoothstep(1.5, 9.0, length(vV));
         gl_FragColor = vec4(uColor * vC * a, 1.0);
       }`,
     transparent: true,

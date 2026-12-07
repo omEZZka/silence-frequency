@@ -20,7 +20,7 @@ export class Story {
   setup() {
     const g = this.g;
     const P = g.city.points;
-    g.addNpc(new Npc(g, P.marta.x, P.marta.z, { coat: 0x4a3b32, skin: 0xd6b09a, hair: 0x8d8d90, pants: 0x20242a, accent: 0x7a4a2a, name: 'МАРТА', yaw: 0 }));
+    g.addNpc(new Npc(g, P.marta.x, P.marta.z, { coat: 0x4a3b32, skin: 0xd6b09a, hair: 0x8d8d90, pants: 0x20242a, accent: 0x7a4a2a, glasses: true, bun: true, long: true, name: 'МАРТА', yaw: 0 }));
     g.addInteract({ pos: P.marta, r: 2.6, label: 'Поговорить — Марта', enabled: () => !this.flags.martaDone, on: () => this.talkMarta() });
     g.addInteract({ pos: P.stationDoor, r: 2.4, label: 'Начать эфир', enabled: () => this.flags.martaDone && !this.flags.broadcast, on: () => {
       this.flags.broadcast = true;
@@ -198,7 +198,7 @@ export class Story {
     g.ui.timer('');
     g.quest('СКЛАД', 'Вытащи людей из огня', P.worker1);
     g.ui.hint('Огонь жжёт. ГОЛОС возвращает память тем, кто забыл себя.', 6000);
-    this.grisha = g.addNpc(new Npc(g, P.worker1.x, P.worker1.z, { coat: 0x5a4a2a, accent: 0xd9a520, pants: 0x2a2a2a, name: 'ГРИША', yaw: -Math.PI / 2, kneel: true }));
+    this.grisha = g.addNpc(new Npc(g, P.worker1.x, P.worker1.z, { coat: 0x5a4a2a, accent: 0xd9a520, pants: 0x2a2a2a, hardhat: 0xd9a520, vest: true, long: false, name: 'ГРИША', yaw: -Math.PI / 2, kneel: true }));
     this.lenya = g.spawnEnemy(new Forgotten(g, P.worker2.x, P.worker2.z, { name: 'ЛЁНЯ', line: 'Лёня. Я Лёня. Там был Михалыч... Почему я не помню его лица?', passive: true, tag: 'lenya' }));
     g.addInteract({ pos: P.worker1, r: 2.6, label: 'Поднять балку — Гриша', enabled: () => !this.flags.grishaFreed, on: () => this.freeGrisha() });
     if (this.flags.late) {
@@ -290,6 +290,7 @@ export class Story {
     g.ui.hint('Левый стик — движение · правая часть экрана — камера', 7000);
     await g.wait(1.2);
     await g.caption('ПОМОРСК', '1 сентября · 00:00');
+    g.locked = false;
     g.quest('ПЕРВАЯ СМЕНА', 'Поговори с Мартой у входа на станцию', P.marta);
     await g.until(() => this.flags.martaDone);
     g.quest('ПЕРВАЯ СМЕНА', 'Начни эфир — дверь станции', P.stationDoor);
@@ -299,7 +300,7 @@ export class Story {
     await g.until(() => this.flags.broadcast && g.city.warehouseDoor.broken);
     await this.warehouse();
     g.quest('КАССЕТА', 'Вернись на станцию — архив за главным зданием', P.archiveDoor);
-    g.ui.hint('Глушилка давит сигнал. Разбей её ГУЛОМ или обойди сторожа.', 7000);
+    g.ui.hint('Глушилка вытягивает заряд. Разбей её ГУЛОМ — и берегись сторожа.', 7000);
     g.spawnEnemy(new StaticBlob(g, -20, 30));
     g.spawnEnemy(new StaticBlob(g, -28, 36));
     g.addInteract({ pos: P.archiveDoor, r: 2.4, label: 'Открыть архив', enabled: () => !this.flags.archive, on: () => {
@@ -366,7 +367,7 @@ export class Story {
       this.once('radio', () => g.city.radios.some((r) => r.pos.distanceTo(p.pos) < 5), 'Старый приёмник восстановит заряд и станет точкой перезаписи.');
       this.once('low', () => p.energy < 12, 'Заряд садится. Ищи старые приёмники или бей слабее.');
       this.once('void', () => Math.hypot(p.pos.x - g.city.VP.x, p.pos.z - g.city.VP.z) < 24, 'Белое пятно. Здесь город забыт. Ясность падает — не задерживайся.');
-      this.once('guard', () => this.guard.dist(p.pos) < 22 && this.guard.state !== 'ko', 'Сторож. Он смотрит в свете фонаря. ГУЛ оглушает его — потом выруби.');
+      if (this.guard) this.once('guard', () => this.guard.dist(p.pos) < 22 && this.guard.state !== 'ko', 'Сторож. Он смотрит в свете фонаря. ГУЛ оглушает его — потом выруби.');
     }
   }
 }

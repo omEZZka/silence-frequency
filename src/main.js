@@ -11,6 +11,7 @@ import { StaticBlob } from './entities/enemies.js';
 import { Story } from './systems/quests.js';
 import { camClip, segmentHit } from './systems/collision.js';
 import { initNetLog } from './systems/netlog.js';
+import { Bot } from './systems/bot.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -50,6 +51,13 @@ class Game {
     if (this.flags.includes('nobloom')) this.gfx.bloom.enabled = false;
     if (this.flags.includes('nofinal')) this.gfx.final.enabled = false;
     if (this.flags.includes('nomenu')) this.ui.show('menu', false);
+    for (let q = 0; q < 3; q++) {
+      if (this.flags.includes('q' + q)) {
+        this.gfx.auto = false;
+        this.gfx.setQuality(q);
+      }
+    }
+    this.fx.setScale();
     this.cam = { yaw: 0, pitch: 0.42, dist: 9, cur: 9, shake: 0 };
     this._f = { x: 0, z: -1 };
     this.focus = new THREE.Vector3(-20, 0, -60);
@@ -72,8 +80,10 @@ class Game {
     this.tapInteract = false;
     this.checkpoint = null;
     this.t = 0;
+    this.fast = this.flags.includes('fast') ? 5 : 1;
     this.player = new Player(this);
     this.story = new Story(this);
+    if (this.flags.includes('bot')) this.bot = new Bot(this);
     this.bindUi();
     this.sky.onThunder = (d) => this.audio.thunder(d);
     this.gfx.onDrop = (n) => this.ui.toast('Графика снижена: ' + n);
@@ -85,8 +95,8 @@ class Game {
     FX.white.value = 0;
     this.last = performance.now();
     requestAnimationFrame((n) => this.frame(n));
-    if (location.hash.includes('autostart')) {
-      this.god = location.hash.includes('god');
+    if (this.flags.includes('autostart')) {
+      this.god = this.flags.includes('god');
       this.start();
     }
   }
@@ -119,7 +129,7 @@ class Game {
         out.push('ERR ' + e.message);
       }
     }
-    this.dbg('ENVPROBE type=' + rt.texture.type + ' size=' + w + 'x' + h + ' | ' + out.join(' | '));
+    this.dbg('ENVPROBE', ['type=' + rt.texture.type + ' size=' + w + 'x' + h + ' | ' + out.join(' | ')]);
   }
 
   bindUi() {
@@ -179,6 +189,7 @@ class Game {
 
   end() {
     const s = this.stats;
+    this.dbg('END', [JSON.stringify(s)]);
     this.state = 'end';
     this.locked = true;
     this.ui.show('hud', false);
@@ -451,8 +462,8 @@ class Game {
     };
     for (const it of this.interactables) consider(it);
     if (this.dynamicInteract) consider(this.dynamicInteract);
-    this.currentInteract = best;
-    this.ui.prompt(best && !this.locked && !p.dead ? best.label : null);
+    this.currentInteract = best && !this.locked && !p.dead ? best : null;
+    this.ui.prompt(this.currentInteract ? best.label : null);
     if (best && !this.locked && (this.input.pressed.interact || this.tapInteract)) {
       this.input.pressed.interact = false;
       best.on();
@@ -524,9 +535,17 @@ class Game {
     this.t += dt;
     const a = this.t * 0.06 + 2.2;
     const cam = this.gfx.camera;
-    cam.position.set(-22 + Math.sin(a) * 40, 11 + Math.sin(a * 0.7) * 3, -58 + Math.cos(a) * 40);
-    cam.lookAt(-18, 10, -64);
-    this.focus.set(-20, 0, -60);
+    const m = this.flags.match(/cam=([-0-9.,]+)/);
+    if (m) {
+      const v = m[1].split(',').map(Number);
+      cam.position.set(v[0], v[1], v[2]);
+      cam.lookAt(v[3], v[4], v[5]);
+      this.focus.set(v[3], 0, v[5]);
+    } else {
+      cam.position.set(-22 + Math.sin(a) * 40, 11 + Math.sin(a * 0.7) * 3, -58 + Math.cos(a) * 40);
+      cam.lookAt(-18, 10, -64);
+      this.focus.set(-20, 0, -60);
+    }
   }
 
   update(dt) {
@@ -541,6 +560,7 @@ class Game {
       this.cam.dist = clamp(this.cam.dist + inp.zoom * 0.8, 5, 14);
     }
     this.camForward();
+    if (this.bot) this.bot.update(dt);
     this.updateJammer(dt);
     this.player.update(dt);
     for (const e of this.enemies) e.update(dt);
@@ -562,8 +582,19 @@ class Game {
     requestAnimationFrame((n) => this.frame(n));
     let dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
+    this._fpsT = (this._fpsT || 0) + (now - this._lastReal || 0);
+    this._lastReal = now;
+    this._fpsN = (this._fpsN || 0) + 1;
+    if (this._fpsT > 2000) {
+      const fps = Math.round((this._fpsN * 1000) / this._fpsT);
+      this._fpsT = 0;
+      this._fpsN = 0;
+      const inf = this.gfx.renderer.info;
+      this.dbg('STAT', ['state=' + this.state + ' fps=' + fps + ' calls=' + inf.render.calls + ' tris=' + inf.render.triangles + ' q=' + this.gfx.q + ' pos=' + this.player.pos.x.toFixed(1) + ',' + this.player.pos.z.toFixed(1) + ' enemies=' + this.enemies.length]);
+    }
+    this.gfx.paused = this.state === 'pause';
     if (this.state === 'play') {
-      this.update(dt);
+      for (let i = 0; i < this.fast; i++) this.update(dt);
     } else if (this.state === 'menu' || this.state === 'end') {
       this.orbit(dt);
       if (this.state === 'menu') this.fx.setBeacons([]);

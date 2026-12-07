@@ -43,31 +43,16 @@ export class Player {
       pants: 0x12151a,
       accent: 0xc62a1e,
       hair: 0x1a1210,
+      collar: 0x24343f,
       headphones: true,
       scarf: true,
+      pack: true,
+      device: true,
+      long: true,
+      longHair: true,
     }));
-    const packMat = new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.5, metalness: 0.5 });
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.17), packMat);
-    pack.position.set(0, 0.5, -0.25);
-    pack.castShadow = true;
-    h.hips.add(pack);
-    this.dialMat = new THREE.MeshBasicMaterial({ color: 0x59f3ff });
-    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.07, 14), this.dialMat);
-    dial.position.set(0, 0.55, -0.34);
-    dial.rotation.y = Math.PI;
-    h.hips.add(dial);
-    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 1.0, 5), packMat);
-    ant.position.set(0.12, 1.2, -0.26);
-    h.hips.add(ant);
-    const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), this.dialMat);
-    antTip.position.set(0.12, 1.72, -0.26);
-    h.hips.add(antTip);
-    const dev = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 0.09), packMat);
-    dev.position.set(0, -0.66, 0.03);
-    h.armR.add(dev);
-    this.tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), this.dialMat);
-    this.tip.position.set(0, -0.76, 0.03);
-    h.armR.add(this.tip);
+    this.dialMat = h.dialMat;
+    this.tip = h.tip;
     this.light = new THREE.PointLight(0x59f3ff, 8, 10, 2);
     this.light.position.set(0, 1.5, 0.5);
     h.root.add(this.light);
@@ -95,11 +80,6 @@ export class Player {
 
   canCast(cost) {
     const g = this.g;
-    if (g.jammed) {
-      g.ui.toast('Сигнал заглушен');
-      g.audio.staticBurst(0.3, 0.2);
-      return false;
-    }
     if (this.energy < cost) {
       g.ui.flashEnergy();
       return false;
@@ -253,7 +233,7 @@ export class Player {
     const g = this.g;
     if (inp.pressed.low && this.lowCd <= 0 && this.canCast(20)) this.castLow();
     if (inp.pressed.high && this.highCd <= 0 && this.canCast(12)) this.castHigh();
-    const want = inp.held.mid && !g.jammed && this.energy > 0.5;
+    const want = inp.held.mid && this.energy > 0.5;
     if (want && !this.beaming) {
       this.beaming = true;
       this.freq = 1;

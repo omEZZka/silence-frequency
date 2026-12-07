@@ -5,9 +5,9 @@ import * as M from '../gfx/materials.js';
 
 const aabb = (x, z, w, d, h) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
 const LAMP_KINDS = [
-  { color: 0xffa64d, power: 260, dist: 26, bulb: 7, cone: 1 },
-  { color: 0xcfe6ff, power: 220, dist: 26, bulb: 6, cone: 0.9 },
-  { color: 0xffc27a, power: 1100, dist: 52, bulb: 10, cone: 1.4 },
+  { color: 0xffa64d, power: 190, dist: 26, bulb: 4.5, cone: 1 },
+  { color: 0xcfe6ff, power: 160, dist: 26, bulb: 4, cone: 0.9 },
+  { color: 0xffc27a, power: 800, dist: 52, bulb: 7, cone: 1.3 },
 ];
 const SIGN_POOL = [
   ['БАР ПРИЛИВ', '#ff3b6b'],
@@ -63,7 +63,7 @@ export function buildCity(scene, sky) {
           map: t.map,
           emissiveMap: t.emissiveMap,
           emissive: 0xffffff,
-          emissiveIntensity: 1.9,
+          emissiveIntensity: 1.4,
           roughnessMap: t.roughnessMap,
           roughness: 1,
           metalness: 0.05,
@@ -72,7 +72,7 @@ export function buildCity(scene, sky) {
     shop: new THREE.MeshStandardMaterial({
       ...M.makeShopTex(3),
       emissive: 0xffffff,
-      emissiveIntensity: 2.3,
+      emissiveIntensity: 1.7,
       roughness: 1,
       metalness: 0.05,
     }),
@@ -694,7 +694,7 @@ export function buildCity(scene, sky) {
   // ---------- lamps: instanced visuals + light pool ----------
   const n = lamps.length;
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
-  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(3.4, 6.1, 24, 1, true), M.makeConeMaterial(0xffffff, 0.5), n);
+  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(3.4, 6.1, 24, 1, true), M.makeConeMaterial(0xffffff, 0.32), n);
   const glows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: M.makeGlowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -720,11 +720,11 @@ export function buildCity(scene, sky) {
     bulbs.setColorAt(i, col.copy(c).multiplyScalar(on * k.bulb));
     m4.makeTranslation(l.x, l.y - 3.05 * big, l.z);
     cones.setMatrixAt(i, m4);
-    cones.setColorAt(i, col.copy(c).multiplyScalar(on * k.cone * 0.5));
-    m4.makeScale(11 * big, 1, 11 * big);
+    cones.setColorAt(i, col.copy(c).multiplyScalar(on * k.cone * 0.3));
+    m4.makeScale(9 * big, 1, 9 * big);
     m4.setPosition(l.x, 0.07, l.z);
     glows.setMatrixAt(i, m4);
-    glows.setColorAt(i, col.copy(c).multiplyScalar(on * 0.5));
+    glows.setColorAt(i, col.copy(c).multiplyScalar(on * 0.14));
   });
   bulbs.frustumCulled = false;
   cones.frustumCulled = false;
@@ -782,8 +782,8 @@ export function buildCity(scene, sky) {
       if (!l.flicker) return;
       const { c, on, k } = lampCol(l);
       bulbs.setColorAt(i, col.copy(c).multiplyScalar(on * k.bulb));
-      cones.setColorAt(i, col.copy(c).multiplyScalar(on * k.cone * 0.5));
-      glows.setColorAt(i, col.copy(c).multiplyScalar(on * 0.5));
+      cones.setColorAt(i, col.copy(c).multiplyScalar(on * k.cone * 0.3));
+      glows.setColorAt(i, col.copy(c).multiplyScalar(on * 0.14));
       dirty = true;
     });
     if (dirty) {

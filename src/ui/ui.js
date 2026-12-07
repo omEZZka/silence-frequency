@@ -160,6 +160,7 @@ export class UI {
   }
 
   dialogue(lines) {
+    if (this._finish) this._finish();
     return new Promise((resolve) => {
       const D = this.e;
       const box = D.dialogue;
@@ -179,8 +180,10 @@ export class UI {
         box.removeEventListener('pointerdown', onTap);
         D['d-choices'].innerHTML = '';
         this.dlg = null;
+        this._finish = null;
         resolve(result);
       };
+      this._finish = finish;
       const advance = () => {
         if (waitChoice) return;
         i++;

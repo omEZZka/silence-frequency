@@ -63,16 +63,8 @@ export class Forgotten extends Enemy {
     super(game, x, z);
     this.kind = 'forgotten';
     this.mat = makePaleMaterial();
-    this.h = buildHumanoid({ pale: true, paleMat: this.mat, scale: o.scale ?? 1 });
-    const em = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.4 });
-    this.eyes = new THREE.Group();
-    for (const sx of [-0.055, 0.055]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), em);
-      e.position.set(sx, 0.16, 0.15);
-      this.eyes.add(e);
-    }
-    this.eyes.scale.setScalar(0.001);
-    this.h.neck.add(this.eyes);
+    this.h = buildHumanoid({ pale: true, material: this.mat, scale: o.scale ?? 1, stretch: 1.22 });
+    this.eyes = this.h.eyes;
     this.root = this.h.root;
     this.root.position.copy(this.pos);
     game.gfx.scene.add(this.root);
@@ -407,17 +399,17 @@ export class Guard extends Enemy {
     this.path = path;
     this.wp = 1;
     this.radius = 0.45;
-    this.h = buildHumanoid({ coat: 0x15171a, skin: 0xc9a184, pants: 0x0e0f11, hood: true, accent: 0x8a0f0a });
+    this.h = buildHumanoid({ coat: 0x15171a, skin: 0xc9a184, pants: 0x0e0f11, hood: true, accent: 0x8a0f0a, goggles: true, long: true });
     this.lanternMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.4) });
-    const lan = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.12), this.lanternMat);
-    lan.position.set(0, -0.72, 0.05);
-    this.h.armR.add(lan);
+    const lan = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.17, 0.1), this.lanternMat);
+    lan.position.set(0, -0.4, 0.05);
+    this.h.elbowR.add(lan);
     const cg = new THREE.ConeGeometry(2.6, 11, 20, 1, true);
     cg.translate(0, -5.5, 0);
     cg.rotateX(-Math.PI / 2);
     this.cone = new THREE.Mesh(cg, makeConeMaterial(0xffd9a0, 0.75));
-    this.cone.position.set(0.3, 0.45, 0.35);
-    this.h.hips.add(this.cone);
+    this.cone.position.set(0.25, 0.2, 0.35);
+    this.h.spine.add(this.cone);
     this.root = this.h.root;
     this.root.position.copy(this.pos);
     game.gfx.scene.add(this.root);
