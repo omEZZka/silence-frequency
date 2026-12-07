@@ -107,7 +107,7 @@ export class Gfx {
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1400);
     this.composer = new EffectComposer(r);
     this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 1.1);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.14, 0.3, 1.3);
     this.output = new OutputPass();
     this.final = new ShaderPass(FinalShader);
     this.composer.addPass(this.renderPass);

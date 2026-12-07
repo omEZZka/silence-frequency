@@ -88,6 +88,7 @@
   .sub { letter-spacing: 0.5em; font-size: 0.8em; text-transform: uppercase; color: var(--cy); }
   .big { padding: 0.7em 2.6em; font-size: 1.2em; letter-spacing: 0.35em; border: 1px solid var(--cy) !important; color: var(--cy) !important; background: rgba(89,243,255,0.08) !important; box-shadow: 0 0 18px rgba(89,243,255,0.25); }
   .big:active { background: rgba(89,243,255,0.3) !important; }
+  .big:disabled { opacity: 0.5; }
   .qsel { font-size: 0.8em; letter-spacing: 0.15em; opacity: 0.9; }
   .qsel button { padding: 0.3em 0.8em; margin-left: 0.4em; border: 1px solid rgba(255,255,255,0.3) !important; }
   .qsel button.on { border-color: var(--cy) !important; color: var(--cy) !important; }
@@ -134,7 +135,7 @@
   <div id="menu" class="screen">
     <h1>ЧАСТОТА<br>ТИШИНЫ</h1>
     <p class="sub">прототип · ночь первая · «Шум»</p>
-    <button class="big" id="btn-start">НАЧАТЬ</button>
+    <button class="big" id="btn-start" disabled>ЗАГРУЗКА…</button>
     <div class="qsel">ГРАФИКА <button data-q="0">НИЗКАЯ</button><button data-q="1">СРЕДНЯЯ</button><button data-q="2" class="on">ВЫСОКАЯ</button></div>
     <p style="font-size:0.75em;opacity:0.6">Сюжетный 3D action-adventure. Геймпад: левый стик — движение, правая часть экрана — камера.</p>
   </div>
@@ -157,6 +158,7 @@
     d.textContent = 'ERR: ' + (e.message || e.error) + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno;
   });
 </script>
+<script src="models.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

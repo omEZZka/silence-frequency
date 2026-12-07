@@ -1,4 +1,5 @@
 import { build, context } from 'esbuild';
+import fs from 'node:fs';
 
 const options = {
   entryPoints: ['src/main.js'],
@@ -17,3 +18,9 @@ if (process.argv.includes('--watch')) {
 } else {
   await build(options);
 }
+
+const models = {};
+for (const [key, file] of [['xbot', 'assets/models/xbot.glb'], ['soldier', 'assets/models/soldier.glb']]) {
+  if (fs.existsSync(file)) models[key] = fs.readFileSync(file).toString('base64');
+}
+fs.writeFileSync('www/models.js', 'window.__MODELS=' + JSON.stringify(models) + ';');

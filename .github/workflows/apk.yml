@@ -28,7 +28,7 @@ jobs:
       - name: Copy web assets into the app
         run: |
           mkdir -p android/app/src/main/assets/www
-          cp www/index.html www/game.js android/app/src/main/assets/www/
+          cp www/index.html www/game.js www/models.js android/app/src/main/assets/www/
 
       - uses: actions/setup-java@v4
         with:

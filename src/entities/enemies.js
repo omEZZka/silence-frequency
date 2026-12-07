@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FX } from '../gfx/renderer.js';
-import { buildHumanoid, animateHumanoid } from './humanoid.js';
+import { createRig } from './rig.js';
 import { resolveCircle, angleDiff, segmentHit } from '../systems/collision.js';
 import { makePaleMaterial, makeStaticMaterial, makeConeMaterial } from '../gfx/materials.js';
 
@@ -63,9 +63,9 @@ export class Forgotten extends Enemy {
     super(game, x, z);
     this.kind = 'forgotten';
     this.mat = makePaleMaterial();
-    this.h = buildHumanoid({ pale: true, material: this.mat, scale: o.scale ?? 1, stretch: 1.22 });
-    this.eyes = this.h.eyes;
-    this.root = this.h.root;
+    this.rig = createRig('xbot', { material: this.mat });
+    this.root = this.rig.root;
+    this.root.scale.setScalar(o.scale ?? 1);
     this.root.position.copy(this.pos);
     game.gfx.scene.add(this.root);
     this.name = o.name || 'Забытый';
@@ -233,7 +233,6 @@ export class Forgotten extends Enemy {
       case 'saved': {
         this.saveT += dt;
         this.u.uMem.value = Math.min(1, this.saveT / 1.2);
-        this.eyes.scale.setScalar(Math.max(0.001, Math.min(1, this.saveT / 1.2)));
         if (this.saveT > 2.2 && !this.spoke) {
           this.spoke = true;
           g.ui.say(this.name, this.line);
@@ -245,10 +244,10 @@ export class Forgotten extends Enemy {
     }
     this.beamed = false;
     const sp = this.state === 'chase' ? 3.5 : this.state === 'wander' ? 0.8 : 0;
-    animateHumanoid(this.h, dt, sp, {
-      forgotten: true,
+    this.rig.update(dt, sp, {
       kneel: this.state === 'stunned' || this.state === 'saved' || this.state === 'remembering',
       wind: this.state === 'wind',
+      hunch: this.state !== 'saved',
     });
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
@@ -399,18 +398,18 @@ export class Guard extends Enemy {
     this.path = path;
     this.wp = 1;
     this.radius = 0.45;
-    this.h = buildHumanoid({ coat: 0x15171a, skin: 0xc9a184, pants: 0x0e0f11, hood: true, accent: 0x8a0f0a, goggles: true, long: true });
+    this.rig = createRig('soldier', { coat: 0x30353a, visor: new THREE.Color(3, 0.15, 0.1) });
+    this.visorMat = this.rig.visorMat;
+    const I = this.rig.info;
     this.lanternMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.4) });
     const lan = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.17, 0.1), this.lanternMat);
-    lan.position.set(0, -0.4, 0.05);
-    this.h.elbowR.add(lan);
+    this.rig.attach('RightHand', lan, [I.RightHand.x, I.RightHand.y - 0.1, I.RightHand.z]);
     const cg = new THREE.ConeGeometry(2.6, 11, 20, 1, true);
     cg.translate(0, -5.5, 0);
     cg.rotateX(-Math.PI / 2);
     this.cone = new THREE.Mesh(cg, makeConeMaterial(0xffd9a0, 0.75));
-    this.cone.position.set(0.25, 0.2, 0.35);
-    this.h.spine.add(this.cone);
-    this.root = this.h.root;
+    this.rig.attach('Spine2', this.cone, [I.Spine2.x + 0.25, I.Spine2.y + 0.1, I.Spine2.z + 0.3]);
+    this.root = this.rig.root;
     this.root.position.copy(this.pos);
     game.gfx.scene.add(this.root);
     this.state = 'patrol';
@@ -441,6 +440,7 @@ export class Guard extends Enemy {
     this.targetable = false;
     this.cone.visible = false;
     this.lanternMat.color.setRGB(0.05, 0.04, 0.03);
+    this.visorMat.color.setRGB(0.02, 0.02, 0.02);
     this.g.audio.hit();
     this.g.onGuardKO(this);
   }
@@ -464,7 +464,7 @@ export class Guard extends Enemy {
     const d = this.dist(p.pos);
     g.dynamicInteract = null;
     if (this.state === 'ko') {
-      animateHumanoid(this.h, dt, 0, { kneel: true });
+      this.rig.update(dt, 0, { kneel: true });
       return;
     }
     const fx = Math.sin(this.yaw);
@@ -510,7 +510,7 @@ export class Guard extends Enemy {
         }
       }
     }
-    animateHumanoid(this.h, dt, this.speedNow, { kneel: this.state === 'stunned' });
+    this.rig.update(dt, this.speedNow, { kneel: this.state === 'stunned' });
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
   }
@@ -522,8 +522,40 @@ export class Npc {
     this.pos = new THREE.Vector3(x, 0, z);
     this.yaw = o.yaw ?? 0;
     this.name = o.name || '';
-    this.h = buildHumanoid(o);
-    this.root = this.h.root;
+    this.rig = createRig(o.model || 'xbot', { coat: o.coat ?? 0x4a3b32, skin: o.skin ?? 0xd9a98a });
+    const I = this.rig.info;
+    if (o.hardhat) {
+      const mat = new THREE.MeshStandardMaterial({ color: o.hardhat, roughness: 0.5 });
+      const hat = new THREE.Group();
+      hat.add(new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat));
+      hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.012, 14), mat));
+      const peak = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.07), mat);
+      peak.position.set(0, 0, 0.13);
+      hat.add(peak);
+      this.rig.attach('Head', hat, [I.Head.x, I.Head.y + 0.13, I.Head.z]);
+    }
+    if (o.bun) {
+      const mat = new THREE.MeshStandardMaterial({ color: o.hair ?? 0x8d8d90, roughness: 0.9 });
+      const hair = new THREE.Group();
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.106, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), mat);
+      cap.rotation.x = -0.35;
+      hair.add(cap);
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat);
+      bun.position.set(0, 0.03, -0.105);
+      hair.add(bun);
+      this.rig.attach('Head', hair, [I.Head.x, I.Head.y + 0.1, I.Head.z - 0.005]);
+    }
+    if (o.glasses) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.4 });
+      const gl = new THREE.Group();
+      for (const s of [-1, 1]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.004, 6, 14), mat);
+        ring.position.set(s * 0.036, 0, 0);
+        gl.add(ring);
+      }
+      this.rig.attach('Head', gl, [I.Head.x, I.Head.y + 0.1, I.Head.z + 0.092]);
+    }
+    this.root = this.rig.root;
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
     game.gfx.scene.add(this.root);
@@ -562,7 +594,7 @@ export class Npc {
         this.yaw += angleDiff(Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z), this.yaw) * Math.min(1, dt * 3);
       }
     }
-    animateHumanoid(this.h, dt, this.speedNow, { kneel: this.kneel });
+    this.rig.update(dt, this.speedNow, { kneel: this.kneel });
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
   }

@@ -12,6 +12,7 @@ import { Story } from './systems/quests.js';
 import { camClip, segmentHit } from './systems/collision.js';
 import { initNetLog } from './systems/netlog.js';
 import { Bot } from './systems/bot.js';
+import { loadModels } from './entities/rig.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -134,7 +135,10 @@ class Game {
 
   bindUi() {
     const $ = (id) => document.getElementById(id);
-    $('btn-start').addEventListener('click', () => this.start());
+    const sb = $('btn-start');
+    sb.disabled = false;
+    sb.textContent = 'НАЧАТЬ';
+    sb.addEventListener('click', () => this.start());
     $('btn-pause').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.togglePause();
@@ -612,9 +616,17 @@ class Game {
   }
 }
 
-try {
-  window.__game = new Game();
-} catch (e) {
-  showError(e.stack || e);
-  throw e;
+async function boot() {
+  try {
+    await loadModels();
+  } catch (e) {
+    showError('Не удалось загрузить модели: ' + (e && e.message ? e.message : e));
+  }
+  try {
+    window.__game = new Game();
+  } catch (e) {
+    showError(e.stack || e);
+    throw e;
+  }
 }
+boot();

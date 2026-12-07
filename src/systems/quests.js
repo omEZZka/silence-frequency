@@ -198,7 +198,7 @@ export class Story {
     g.ui.timer('');
     g.quest('СКЛАД', 'Вытащи людей из огня', P.worker1);
     g.ui.hint('Огонь жжёт. ГОЛОС возвращает память тем, кто забыл себя.', 6000);
-    this.grisha = g.addNpc(new Npc(g, P.worker1.x, P.worker1.z, { coat: 0x5a4a2a, accent: 0xd9a520, pants: 0x2a2a2a, hardhat: 0xd9a520, vest: true, long: false, name: 'ГРИША', yaw: -Math.PI / 2, kneel: true }));
+    this.grisha = g.addNpc(new Npc(g, P.worker1.x, P.worker1.z, { coat: 0xb86a1e, skin: 0xd9a98a, hardhat: 0xd9a520, name: 'ГРИША', yaw: -Math.PI / 2, kneel: true }));
     this.lenya = g.spawnEnemy(new Forgotten(g, P.worker2.x, P.worker2.z, { name: 'ЛЁНЯ', line: 'Лёня. Я Лёня. Там был Михалыч... Почему я не помню его лица?', passive: true, tag: 'lenya' }));
     g.addInteract({ pos: P.worker1, r: 2.6, label: 'Поднять балку — Гриша', enabled: () => !this.flags.grishaFreed, on: () => this.freeGrisha() });
     if (this.flags.late) {
