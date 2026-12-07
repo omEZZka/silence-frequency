@@ -15,6 +15,8 @@ export const FX = {
   flash: { value: 0 },
   voidAmt: { value: 0 },
   white: { value: 0 },
+  mirror: { value: 0 },
+  silence: { value: 0 },
 };
 
 export const QUALITY = [
@@ -37,6 +39,8 @@ const FinalShader = {
     uFade: { value: 0 },
     uVoid: { value: 0 },
     uWhite: { value: 0 },
+    uMirror: { value: 0 },
+    uSilence: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -47,7 +51,7 @@ const FinalShader = {
   fragmentShader: /* glsl */ `
     precision highp float;
     uniform sampler2D tDiffuse;
-    uniform float uTime, uAberr, uGrain, uStatic, uGlitch, uDesat, uDamage, uFade, uVoid, uWhite;
+    uniform float uTime, uAberr, uGrain, uStatic, uGlitch, uDesat, uDamage, uFade, uVoid, uWhite, uMirror, uSilence;
     uniform vec2 uRes;
     varying vec2 vUv;
     float hash(vec2 p) {
@@ -85,6 +89,11 @@ const FinalShader = {
       col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * uGrain;
       col *= 1.0 - uFade;
       col = mix(col, vec3(1.0), uWhite);
+      vec3 inv = 1.0 - col;
+      inv = mix(inv, inv.gbr, 0.15) * vec3(0.9, 0.95, 1.06);
+      col = mix(col, inv, uMirror);
+      float sl = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, vec3(sl) * vec3(0.82, 0.9, 1.05), uSilence * 0.85);
       gl_FragColor = vec4(col, 1.0);
     }`,
 };
@@ -167,6 +176,8 @@ export class Gfx {
     u.uFade.value = FX.fade.value;
     u.uVoid.value = FX.voidAmt.value;
     u.uWhite.value = FX.white.value;
+    u.uMirror.value = FX.mirror.value;
+    u.uSilence.value = FX.silence.value;
     this.renderer.info.reset();
     this.composer.render(dt);
     this._adapt();

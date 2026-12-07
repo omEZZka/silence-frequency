@@ -17,6 +17,7 @@
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; pointer-events: auto; touch-action: none; }
 
   #quest { position: absolute; left: 1.2em; top: 1em; max-width: 42vw; padding: 0.6em 0.9em; background: var(--bg); border-left: 0.2em solid var(--cy); backdrop-filter: blur(3px); }
+  #q-night { font-size: 0.7em; letter-spacing: 0.3em; color: var(--am); margin-bottom: 0.2em; }
   #q-title { font-size: 0.8em; letter-spacing: 0.22em; color: var(--cy); text-transform: uppercase; }
   #q-obj { margin-top: 0.25em; font-size: 1.05em; line-height: 1.25; }
   #q-timer { margin-top: 0.3em; font-size: 1.3em; color: var(--am); font-variant-numeric: tabular-nums; }
@@ -31,6 +32,7 @@
   #b-en.low i { background: linear-gradient(90deg, #a03a1a, var(--am)); }
   #noise { height: 0.3em; margin-top: 0.35em; background: rgba(0,0,0,0.5); }
   #noise i { display: block; height: 100%; width: 0; background: var(--am); }
+  #anchors { text-align: center; margin-top: 0.4em; font-size: 0.68em; letter-spacing: 0.22em; color: var(--am); }
   #freq { display: flex; gap: 0.5em; justify-content: center; margin-bottom: 0.3em; }
   #freq span { font-size: 0.68em; letter-spacing: 0.2em; padding: 0.15em 0.6em; border: 1px solid rgba(255,255,255,0.2); opacity: 0.5; }
   #freq span.on { opacity: 1; text-shadow: 0 0 8px currentColor; border-color: currentColor; }
@@ -102,7 +104,7 @@
 <canvas id="c"></canvas>
 <div id="ui">
   <div id="hud" class="hidden">
-    <div id="quest"><div id="q-title"></div><div id="q-obj"></div><div id="q-timer"></div></div>
+    <div id="quest"><div id="q-night"></div><div id="q-title"></div><div id="q-obj"></div><div id="q-timer"></div></div>
     <button id="btn-pause">❚❚</button>
     <div id="boss" class="hidden"><span></span><div><i></i></div></div>
     <div id="hint" class="hidden"></div>
@@ -112,6 +114,7 @@
       <div class="bar" id="b-hp"><i></i><span>ЯСНОСТЬ</span></div>
       <div class="bar" id="b-en"><i></i><span>ЗАРЯД</span></div>
       <div id="noise"><i></i></div>
+      <div id="anchors"></div>
     </div>
     <div id="stick"><i></i></div>
     <div id="pad">
@@ -135,6 +138,7 @@
   <div id="menu" class="screen">
     <h1>ЧАСТОТА<br>ТИШИНЫ</h1>
     <p class="sub">прототип · ночь первая · «Шум»</p>
+    <button class="big hidden" id="btn-continue">ПРОДОЛЖИТЬ</button>
     <button class="big" id="btn-start" disabled>ЗАГРУЗКА…</button>
     <div class="qsel">ГРАФИКА <button data-q="0">НИЗКАЯ</button><button data-q="1">СРЕДНЯЯ</button><button data-q="2" class="on">ВЫСОКАЯ</button></div>
     <p style="font-size:0.75em;opacity:0.6">Сюжетный 3D action-adventure. Геймпад: левый стик — движение, правая часть экрана — камера.</p>
@@ -148,6 +152,7 @@
     <h2 id="end-title">КОНЕЦ ПЕРВОЙ НОЧИ</h2>
     <p id="end-text"></p>
     <div class="stats" id="end-stats"></div>
+    <button class="big hidden" id="btn-next">ДАЛЬШЕ</button>
     <button class="big" id="btn-restart">СЫГРАТЬ ЗАНОВО</button>
   </div>
   <div id="rotate">ПОВЕРНИТЕ УСТРОЙСТВО ГОРИЗОНТАЛЬНО</div>

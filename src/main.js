@@ -16,6 +16,25 @@ import { loadModels } from './entities/rig.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+const ENDINGS = {
+  sacrifice: {
+    title: 'ЖЕРТВА',
+    text: 'Ты осталась в эфире вместо брата. Город живёт. Даниил вернулся домой, и никто не помнит, кто ведёт ночной эфир на 104 и 7. Марта находит кассету с твоим голосом и плачет, не зная почему.',
+  },
+  truth: {
+    title: 'ПРАВДА',
+    text: 'Передатчик выключен. Белые пятна гаснут, а вместе с ними гаснет и город — из памяти мира, из карт, из чужих разговоров. Но автобусы уходят вовремя, и на последнем — вы все, кто вспомнил друг друга.',
+  },
+  memory: {
+    title: 'ПАМЯТЬ',
+    text: 'Двенадцать тысяч человек одновременно называют его имя. «Даниил». Вторая частота вздрагивает и гаснет. Он выходит из маяка — худой, взрослый, живой. Город помнит всё. Эфир молчит: больше никого не нужно держать.',
+  },
+  noise: {
+    title: 'БЕЛЫЙ ШУМ',
+    text: 'Ты растворила слишком многих. Город не вспомнил ни брата, ни тебя. Белые пятна смыкаются над станцией, и последнее, что звучит в эфире, — ровный белый шум.',
+  },
+};
+
 function showError(msg) {
   let d = document.getElementById('err');
   if (!d) {
@@ -68,11 +87,15 @@ class Game {
     this.breakables = [];
     this.markers = [];
     this.waiters = [];
-    this.stats = { saved: 0, erased: 0, statics: 0, radios: 0, anchors: 0, deaths: 0, time: 0 };
+    this.stats = { saved: 0, erased: 0, statics: 0, radios: 0, anchors: 0, deaths: 0, time: 0, trust: 50 };
     this.state = 'menu';
     this.locked = true;
     this.god = false;
     this.jammed = false;
+    this.night = 1;
+    this.mirror = false;
+    this.silence = false;
+    this.saved = null;
     this.fxDamage = 0;
     this.fxStatic = 0;
     this.fxGlitch = 0;
@@ -96,9 +119,12 @@ class Game {
     FX.white.value = 0;
     this.last = performance.now();
     requestAnimationFrame((n) => this.frame(n));
+    this.saved = this.loadSave();
+    if (this.saved) this.ui.menuContinue('ПРОДОЛЖИТЬ · НОЧЬ ' + this.saved.night);
     if (this.flags.includes('autostart')) {
       this.god = this.flags.includes('god');
-      this.start();
+      const m = this.flags.match(/night(\d)/);
+      this.start(m ? +m[1] : 1);
     }
   }
 
@@ -138,7 +164,15 @@ class Game {
     const sb = $('btn-start');
     sb.disabled = false;
     sb.textContent = 'НАЧАТЬ';
-    sb.addEventListener('click', () => this.start());
+    sb.addEventListener('click', () => {
+      try {
+        localStorage.removeItem('ct_save');
+      } catch (e) {
+        /* ignore */
+      }
+      this.start(1);
+    });
+    $('btn-continue').addEventListener('click', () => this.start(this.saved.night, this.saved));
     $('btn-pause').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.togglePause();
@@ -164,19 +198,168 @@ class Game {
     this.ui.onTick = () => this.audio.tick();
   }
 
-  start() {
+  loadSave() {
+    try {
+      const s = JSON.parse(localStorage.getItem('ct_save'));
+      return s && s.night ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  saveGame() {
+    try {
+      localStorage.setItem(
+        'ct_save',
+        JSON.stringify({
+          night: this.night,
+          stats: this.stats,
+          anchors: this.story.anchors.map((a) => a.taken),
+          cassette: this.story.cassette,
+          radios: this.city.radios.map((r) => r.active),
+        })
+      );
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  start(n = 1, save = null) {
     if (this.state !== 'menu') return;
     this.audio.start();
     this.audio.click();
     this.ui.show('menu', false);
     this.ui.show('hud', true);
     this.state = 'play';
+    if (save) {
+      Object.assign(this.stats, save.stats);
+      this.story.pending = save;
+    }
+    this.beginNight(n);
+  }
+
+  beginNight(n) {
+    this.clearWorld();
+    this.night = n;
+    this.city.setNight(n, false);
+    const p = this.player;
+    p.pos.copy(this.city.points.spawn);
+    p.yaw = Math.PI;
+    p.vel.set(0, 0, 0);
+    p.hp = p.maxHp;
+    p.energy = p.maxEnergy;
+    p.dead = false;
+    p.invuln = 0;
+    p.stopBeam();
+    this.cam.yaw = 0;
+    this.cam.pitch = 0.42;
     this.locked = true;
     FX.fade.value = 1;
     this.tween((v) => {
       FX.fade.value = v;
     }, 1, 0, 2.5);
+    this.story.begin(n);
+    this.saveGame();
     this.story.run().catch((e) => showError(e.stack || e));
+  }
+
+  clearWorld() {
+    for (const e of this.enemies) if (e.root) this.gfx.scene.remove(e.root);
+    for (const n of this.npcs) if (n.root) this.gfx.scene.remove(n.root);
+    this.enemies = [];
+    this.npcs = [];
+    this.interactables = [];
+    this.breakables = [];
+    this.markers = [];
+    this.waiters = [];
+    this.dynamicInteract = null;
+    this.currentInteract = null;
+    this.setMirror(false);
+    this.setSilence(false);
+    this.fx.setBeam(false);
+    this.audio.beam(false);
+    this.ui.hideBoss();
+    this.ui.timer('');
+    this.ui.show('onair', false);
+    const d = this.city.warehouseDoor;
+    const WH = this.city.WH;
+    d.broken = false;
+    d.collider.off = false;
+    d.mesh.visible = true;
+    d.mesh.position.set(WH.x - WH.w / 2, 2.5, WH.z);
+    d.mesh.rotation.set(0, 0, 0);
+    for (const j of this.city.jammers) {
+      j.active = true;
+      j.hits = 0;
+      j.mesh.visible = true;
+      j.ring.visible = true;
+      j.field.visible = true;
+    }
+  }
+
+  setMirror(on) {
+    this.mirror = on;
+    this.city.setNight(this.night, on);
+  }
+
+  setSilence(on) {
+    this.silence = on;
+    if (!on) for (const e of this.enemies) if (e.root) e.root.visible = true;
+  }
+
+  resetJammer(j) {
+    j.active = true;
+    j.hits = 0;
+    j.mesh.visible = true;
+    j.ring.visible = true;
+    j.field.visible = true;
+  }
+
+  statsRows() {
+    const s = this.stats;
+    return [
+      ['Время', `${Math.floor(s.time / 60)}:${String(Math.floor(s.time % 60)).padStart(2, '0')}`],
+      ['Спасено Забытых', s.saved],
+      ['Растворено', s.erased],
+      ['Разбито помех', s.statics],
+      ['Приёмников', `${s.radios}/4`],
+      ['Якорей памяти', `${s.anchors}/5`],
+      ['Доверие города', `${s.trust}%`],
+      ['Перезаписей', s.deaths],
+    ];
+  }
+
+  nightEnd(n, text) {
+    this.dbg('NIGHTEND', [String(n), JSON.stringify(this.stats)]);
+    this.state = 'nightend';
+    this.locked = true;
+    this.audio.beam(false);
+    this.ui.end(`НОЧЬ ${n} ОКОНЧЕНА`, text, this.statsRows(), n < 5 ? 'СЛЕДУЮЩАЯ НОЧЬ' : null, () => this.nextNight());
+  }
+
+  nextNight() {
+    this.ui.show('end', false);
+    this.state = 'play';
+    this.beginNight(this.night + 1);
+  }
+
+  finish(key) {
+    const E = ENDINGS[key] || ENDINGS.sacrifice;
+    this.dbg('END', [key, JSON.stringify(this.stats)]);
+    this.state = 'end';
+    this.locked = true;
+    this.ui.show('hud', false);
+    this.audio.beam(false);
+    try {
+      localStorage.removeItem('ct_save');
+    } catch (e) {
+      /* ignore */
+    }
+    this.ui.end(E.title, E.text, this.statsRows(), null);
+  }
+
+  end() {
+    this.finish('sacrifice');
   }
 
   togglePause() {
@@ -356,10 +539,17 @@ class Game {
   }
 
   onSaved(e) {
+    this.stats.trust = Math.min(100, this.stats.trust + 5);
     this.story.onSaved(e);
   }
 
-  onErased() {}
+  onErased() {
+    this.stats.trust = Math.max(0, this.stats.trust - 8);
+  }
+
+  onBossDead(e) {
+    this.story.onBossDead(e);
+  }
 
   onStaticDead() {}
 
@@ -442,9 +632,11 @@ class Game {
   }
 
   updateJammer(dt) {
-    const j = this.city.jammer;
     const p = this.player;
-    this.jammed = j.active && Math.hypot(p.pos.x - j.pos.x, p.pos.z - j.pos.z) < j.radius;
+    this.jammed = false;
+    for (const j of this.city.jammers) {
+      if (j.active && Math.hypot(p.pos.x - j.pos.x, p.pos.z - j.pos.z) < j.radius) this.jammed = true;
+    }
     if (this.jammed) {
       p.energy = Math.max(0, p.energy - 4 * dt);
       this.fxStatic = Math.max(this.fxStatic, 0.45);
@@ -511,6 +703,9 @@ class Game {
     const vd = Math.hypot(p.pos.x - this.city.VP.x, p.pos.z - this.city.VP.z);
     const inVoid = clamp(1 - (vd - 12) / 10, 0, 1);
     FX.voidAmt.value = inVoid;
+    FX.mirror.value += ((this.mirror ? 1 : 0) - FX.mirror.value) * Math.min(1, dt * 1.5);
+    FX.silence.value += ((this.silence ? 1 : 0) - FX.silence.value) * Math.min(1, dt * 1.2);
+    this.audio.setMuffle(this.silence);
     FX.staticAmt.value = Math.min(1, this.fxStatic + near * 0.6 + inVoid * 0.3 + (1 - p.hp / p.maxHp) * 0.25);
     FX.damage.value = this.fxDamage;
     FX.glitch.value = this.fxGlitch;
@@ -532,7 +727,7 @@ class Game {
     this.ui.markers(list, this.gfx.camera, window.innerWidth, window.innerHeight);
     this.fx.setBeacons(this.markers);
     const b = this.story.boss;
-    if (b && b.alive) this.ui.boss('ГУЛ', b.hp / b.maxHp);
+    if (b && b.alive) this.ui.boss(b.name || 'ГУЛ', b.hp / b.maxHp);
   }
 
   orbit(dt) {
@@ -569,6 +764,12 @@ class Game {
     this.player.update(dt);
     for (const e of this.enemies) e.update(dt);
     for (const n of this.npcs) n.update(dt);
+    if (this.silence) {
+      const pl = this.player;
+      for (const e of this.enemies) {
+        if (e.kind === 'forgotten') e.root.visible = e.dist(pl.pos) < 7 || e.beamed || e.state === 'saved';
+      }
+    }
     this.separate();
     if (this.enemies.some((e) => !e.alive)) this.enemies = this.enemies.filter((e) => e.alive);
     this.story.update(dt);
@@ -599,9 +800,10 @@ class Game {
     this.gfx.paused = this.state === 'pause';
     if (this.state === 'play') {
       for (let i = 0; i < this.fast; i++) this.update(dt);
-    } else if (this.state === 'menu' || this.state === 'end') {
+    } else if (this.state === 'menu' || this.state === 'end' || this.state === 'nightend') {
       this.orbit(dt);
       if (this.state === 'menu') this.fx.setBeacons([]);
+      if (this.state === 'nightend' && this.bot) this.bot.update(0.016);
     } else {
       dt = 0;
     }

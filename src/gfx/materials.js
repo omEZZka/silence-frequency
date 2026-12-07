@@ -405,7 +405,7 @@ export function makeErasedMaterial(t, erase) {
         {
           vec3 q = floor(vWPos * 5.0);
           float n = h21(q.xy + q.z * 37.0 + floor(uTime * 20.0));
-          float front = uErase * 46.0 - vWPos.y + n * 5.0;
+          float front = uErase * 46.0 - vWPos.y + n * 5.0 - 8.0;
           if (front > 0.0) discard;
           float edge = smoothstep(-3.0, 0.0, front);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), edge);

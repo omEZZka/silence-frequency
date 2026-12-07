@@ -203,6 +203,12 @@ export class AudioSys {
     trem.start();
   }
 
+  setMuffle(on) {
+    if (!this.on || this.muffled === on) return;
+    this.muffled = on;
+    this.master.gain.setTargetAtTime(on ? 0.12 : 0.9, this.ctx.currentTime, 0.4);
+  }
+
   setLoops(fire, enemy) {
     if (!this.on) return;
     const t = this.ctx.currentTime;

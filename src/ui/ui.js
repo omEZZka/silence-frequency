@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
-const IDS = ['hud', 'menu', 'pause', 'end', 'q-title', 'q-obj', 'q-timer', 'b-hp', 'b-en', 'noise', 'freq', 'prompt', 'toast', 'hint', 'markers', 'boss', 'dialogue', 'd-who', 'd-wave', 'd-text', 'd-choices', 'd-next', 'onair', 'caption', 'end-title', 'end-text', 'end-stats', 'stick'];
+const IDS = ['hud', 'menu', 'pause', 'end', 'q-title', 'q-obj', 'q-timer', 'b-hp', 'b-en', 'noise', 'freq', 'prompt', 'toast', 'hint', 'markers', 'boss', 'dialogue', 'd-who', 'd-wave', 'd-text', 'd-choices', 'd-next', 'onair', 'caption', 'end-title', 'end-text', 'end-stats', 'stick', 'q-night', 'anchors'];
 
 export class UI {
   constructor() {
@@ -152,10 +152,35 @@ export class UI {
     }
   }
 
-  end(title, text, rows) {
+  setNight(t) {
+    this.e['q-night'].textContent = t;
+  }
+
+  anchors(n, total) {
+    this.e.anchors.textContent = `ЯКОРЯ ПАМЯТИ ${n}/${total}`;
+  }
+
+  menuContinue(label) {
+    const b = document.getElementById('btn-continue');
+    b.textContent = label;
+    b.classList.remove('hidden');
+  }
+
+  end(title, text, rows, nextLabel, onNext) {
     this.e['end-title'].textContent = title;
     this.e['end-text'].textContent = text;
     this.e['end-stats'].innerHTML = rows.map((r) => `<span>${r[0]}</span><b>${r[1]}</b>`).join('');
+    const nb = document.getElementById('btn-next');
+    const rb = document.getElementById('btn-restart');
+    if (nextLabel) {
+      nb.textContent = nextLabel;
+      nb.classList.remove('hidden');
+      rb.classList.add('hidden');
+      nb.onclick = onNext;
+    } else {
+      nb.classList.add('hidden');
+      rb.classList.remove('hidden');
+    }
     this.show('end', true);
   }
 

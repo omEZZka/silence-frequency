@@ -335,6 +335,7 @@ export class Howl extends StaticBlob {
   constructor(game, x, z) {
     super(game, x, z, { scale: 2.3, hp: 720, speed: 3.3, aggro: 80 });
     this.kind = 'boss';
+    this.name = 'ГУЛ';
     this.centerY = 2.3;
     this.radius = 1.4;
     this.spawned = 0;
@@ -511,6 +512,280 @@ export class Guard extends Enemy {
       }
     }
     this.rig.update(dt, this.speedNow, { kneel: this.state === 'stunned' });
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+  }
+}
+
+export class JammerBoss extends Enemy {
+  constructor(game, x, z) {
+    super(game, x, z);
+    this.kind = 'boss';
+    this.name = 'ГЛУШИТЕЛЬ';
+    this.rig = createRig('soldier', { tint: 0x6a7078, visor: new THREE.Color(4, 0.2, 0.1) });
+    const I = this.rig.info;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1a1c1f, roughness: 0.5, metalness: 0.5 });
+    const pack = new THREE.Group();
+    pack.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.3), mat));
+    const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 1.4, 5), mat);
+    a1.position.set(-0.15, 0.95, 0);
+    pack.add(a1);
+    const a2 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 1.6, 5), mat);
+    a2.position.set(0.15, 1.05, 0);
+    pack.add(a2);
+    this.coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.2, 0.1) });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), this.coreMat);
+    core.position.set(0, 0.1, -0.17);
+    pack.add(core);
+    this.rig.attach('Spine2', pack, [I.Spine2.x, I.Spine2.y, I.Spine2.z - 0.25]);
+    this.root = this.rig.root;
+    this.root.scale.setScalar(1.3);
+    this.root.position.copy(this.pos);
+    game.gfx.scene.add(this.root);
+    this.maxHp = 520;
+    this.hp = 520;
+    this.radius = 0.75;
+    this.centerY = 1.4;
+    this.pulseT = 3.5;
+    this.pulsing = 0;
+    this.stunT = 0;
+    this.summoned = false;
+    this.speedNow = 0;
+    this.hit = 0;
+  }
+
+  onLow(pl) {
+    if (this.stunT > 0.6) return;
+    this.stunT = 1.4;
+    this.pulsing = 0;
+    this.knock(2.2, pl.pos);
+  }
+
+  onHigh() {
+    this.hp -= 36;
+    this.hit = 1;
+    this.g.audio.hit();
+    if (this.hp <= 0) this.die();
+  }
+
+  die() {
+    this.g.fx.burst({ x: this.pos.x, y: 1.4, z: this.pos.z }, 70, 0xff5040, 10, 0.6, 0.9);
+    this.g.audio.explode();
+    this.g.shake(1);
+    this.g.onBossDead(this);
+    this.remove();
+  }
+
+  update(dt) {
+    const g = this.g;
+    const p = g.player;
+    const d = this.dist(p.pos);
+    this.stunT -= dt;
+    this.pulseT -= dt;
+    this.hit = Math.max(0, this.hit - dt * 5);
+    this.coreMat.color.setRGB(4 * (1 + this.hit), 0.2 + this.hit * 2, 0.1);
+    this.speedNow = 0;
+    if (this.stunT <= 0 && !p.dead) {
+      this.faceTo(p.pos.x, p.pos.z, dt, 4);
+      if (d > 5) {
+        this.moveToward(p.pos.x, p.pos.z, 2.3, dt);
+        this.speedNow = 2.3;
+      }
+      if (this.pulsing > 0) {
+        this.pulsing -= dt;
+        if (this.pulsing <= 0) {
+          g.fx.ring(this.pos, 9.5, 0.5, 0xff3030);
+          g.fx.burst({ x: this.pos.x, y: 1.2, z: this.pos.z }, 50, 0xff5040, 10, 0.5, 0.6);
+          g.audio.explode();
+          g.shake(0.7);
+          if (d < 9.5 && p.hurt(16, this.pos)) p.energy = Math.max(0, p.energy - 45);
+        }
+      } else if (this.pulseT <= 0 && d < 13) {
+        this.pulsing = 1.2;
+        this.pulseT = 5.5;
+        g.fx.ring(this.pos, 9.5, 1.2, 0xff2030, 0.1, 0.05);
+        g.audio.alarm();
+      }
+      if (!this.summoned && this.hp < this.maxHp * 0.5) {
+        this.summoned = true;
+        for (let i = 0; i < 3; i++) {
+          const a = Math.random() * 6.28;
+          g.spawnEnemy(new StaticBlob(g, this.pos.x + Math.cos(a) * 3, this.pos.z + Math.sin(a) * 3, { aggro: 60 }));
+        }
+        g.audio.alarm();
+      }
+    }
+    this.rig.update(dt, this.speedNow, { kneel: this.stunT > 0 });
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+  }
+}
+
+export class Double extends Enemy {
+  constructor(game, x, z) {
+    super(game, x, z);
+    this.kind = 'boss';
+    this.name = 'ДВОЙНИК';
+    this.mat = makePaleMaterial();
+    this.rig = createRig('xbot', { material: this.mat });
+    const I = this.rig.info;
+    const NB = this.rig.boxes.neck;
+    const nc = NB.getCenter(new THREE.Vector3());
+    const nr = Math.max(NB.max.x - NB.min.x, NB.max.z - NB.min.z) / 2;
+    const red = new THREE.MeshStandardMaterial({ color: 0xc62a1e, roughness: 0.6, emissive: 0xc62a1e, emissiveIntensity: 0.5 });
+    const scarf = new THREE.Group();
+    scarf.add(new THREE.Mesh(new THREE.TorusGeometry(nr + 0.028, 0.036, 8, 16).rotateX(Math.PI / 2), red));
+    this.rig.attach('Neck', scarf, [nc.x, I.Neck.y + 0.012, nc.z]);
+    this.root = this.rig.root;
+    this.root.position.copy(this.pos);
+    game.gfx.scene.add(this.root);
+    this.maxHp = 460;
+    this.hp = 460;
+    this.radius = 0.6;
+    this.centerY = 1.2;
+    this.atkT = 2.5;
+    this.atk = null;
+    this.atkT2 = 0;
+    this.boltDir = 0;
+    this.stunT = 0;
+    this.strafe = 1;
+    this.hit = 0;
+    this.speedNow = 0;
+    this.said = 0;
+  }
+
+  get u() {
+    return this.mat.userData.u;
+  }
+
+  onLow(pl) {
+    this.stunT = 1.2;
+    if (this.atk === 'voice') this.g.audio.beam(false);
+    this.atk = null;
+    this.knock(2.5, pl.pos);
+  }
+
+  onHigh() {
+    this.hp -= 36;
+    this.hit = 1;
+    this.g.audio.hit();
+    const k = this.hp / this.maxHp;
+    if (this.said === 0 && k < 0.66) {
+      this.said = 1;
+      this.g.ui.say('ДВОЙНИК', 'Ты не справилась. Я — это ты, из ночи, где ты проиграла.');
+    }
+    if (this.said === 1 && k < 0.33) {
+      this.said = 2;
+      this.g.ui.say('ДВОЙНИК', 'Он остался в эфире ради тебя. А ты пришла его заменить.');
+    }
+    if (this.hp <= 0) this.die();
+  }
+
+  die() {
+    if (this.atk === 'voice') this.g.audio.beam(false);
+    this.g.fx.burst({ x: this.pos.x, y: 1.2, z: this.pos.z }, 70, 0xffffff, 9, 0.5, 0.9);
+    this.g.audio.dissolve();
+    this.g.shake(0.8);
+    this.g.onBossDead(this);
+    this.remove();
+  }
+
+  update(dt) {
+    const g = this.g;
+    const p = g.player;
+    const d = this.dist(p.pos);
+    this.stunT -= dt;
+    this.atkT -= dt;
+    this.hit = Math.max(0, this.hit - dt * 5);
+    this.u.uMem.value = 0.12 + this.hit * 0.6;
+    this.speedNow = 0;
+    if (this.stunT > 0 || p.dead) {
+      this.rig.update(dt, 0, { kneel: this.stunT > 0 });
+      this.root.position.copy(this.pos);
+      this.root.rotation.y = this.yaw;
+      return;
+    }
+    const ang = Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    this.faceTo(p.pos.x, p.pos.z, dt, 8);
+    if (!this.atk) {
+      if (d > 9) {
+        this.moveToward(p.pos.x, p.pos.z, 4.2, dt);
+        this.speedNow = 4.2;
+      } else if (d < 4.5) {
+        this.pos.x -= Math.sin(ang) * 3.5 * dt;
+        this.pos.z -= Math.cos(ang) * 3.5 * dt;
+        resolveCircle(this.pos, this.radius, g.colliders);
+        this.speedNow = 3.5;
+      } else {
+        const a = ang + (Math.PI / 2) * this.strafe;
+        this.pos.x += Math.sin(a) * 2.6 * dt;
+        this.pos.z += Math.cos(a) * 2.6 * dt;
+        resolveCircle(this.pos, this.radius, g.colliders);
+        this.speedNow = 2.6;
+        if (Math.random() < dt * 0.3) this.strafe = -this.strafe;
+      }
+      if (this.atkT <= 0) {
+        if (d < 5.5) {
+          this.atk = 'pulse';
+          this.atkT2 = 0.8;
+          g.fx.ring(this.pos, 6.5, 0.8, 0xff6ad5, 0.1, 0.05);
+          g.audio.alarm();
+        } else if (Math.random() < 0.55) {
+          this.atk = 'bolt';
+          this.atkT2 = 0.7;
+          this.boltDir = ang;
+        } else {
+          this.atk = 'voice';
+          this.atkT2 = 2.2;
+          g.audio.beam(true);
+        }
+        this.atkT = 3.2;
+      }
+    } else {
+      this.atkT2 -= dt;
+      const o = new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * 0.5, 1.3, this.pos.z + Math.cos(this.yaw) * 0.5);
+      if (this.atk === 'bolt') {
+        const e = new THREE.Vector3(o.x + Math.sin(this.boltDir) * 16, 1.2, o.z + Math.cos(this.boltDir) * 16);
+        if (Math.random() < 0.4) g.fx.bolt(o, e, 0x661020, 0.02, 0.06);
+        if (this.atkT2 <= 0) {
+          g.fx.bolt(o, e, 0xff6ad5, 0.09, 0.25);
+          g.audio.bolt();
+          const px = p.pos.x - o.x;
+          const pz = p.pos.z - o.z;
+          const along = px * Math.sin(this.boltDir) + pz * Math.cos(this.boltDir);
+          const side = Math.abs(px * Math.cos(this.boltDir) - pz * Math.sin(this.boltDir));
+          if (along > 0 && along < 16 && side < 1.0) p.hurt(18, this.pos);
+          this.atk = null;
+        }
+      } else if (this.atk === 'pulse') {
+        if (this.atkT2 <= 0) {
+          g.fx.ring(this.pos, 6.5, 0.45, 0xffffff);
+          g.audio.pulseLow();
+          g.shake(0.5);
+          if (d < 6.5) p.hurt(14, this.pos);
+          this.atk = null;
+        }
+      } else if (this.atk === 'voice') {
+        if (Math.random() < 0.7) {
+          g.fx.spawn(
+            this.pos.x + (Math.random() - 0.5), 1.2 + (Math.random() - 0.5) * 0.6, this.pos.z + (Math.random() - 0.5),
+            (p.pos.x - this.pos.x) * 1.2, 0, (p.pos.z - this.pos.z) * 1.2,
+            1.0, 0.4, 0.9, 0.2, 0.7
+          );
+        }
+        if (this.atkT2 <= 0 || d > 18) {
+          if (this.atkT2 <= 0) {
+            p.hurt(22, null);
+            g.fxStatic = 0.9;
+            g.audio.staticBurst(0.6, 0.5);
+            g.ui.say('ДВОЙНИК', 'Ты забываешь.');
+          }
+          g.audio.beam(false);
+          this.atk = null;
+        }
+      }
+    }
+    this.rig.update(dt, this.speedNow, { cast: this.atk === 'voice' });
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
   }

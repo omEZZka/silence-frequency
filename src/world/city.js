@@ -33,6 +33,8 @@ export function buildCity(scene, sky) {
   const blinkers = [];
   const signs = [];
   const erased = [];
+  const voidDiscs = [];
+  const VP = { x: 67.5, z: -67.5 };
   const radios = [];
   const fires = [];
   const facadeTex = [];
@@ -322,8 +324,8 @@ export function buildCity(scene, sky) {
     apron.position.set(0, 0.03, 104);
     apron.receiveShadow = true;
     scene.add(apron);
-    B.concrete.push(box(196, 0.4, 0.6, 0, 0, 112.3));
-    colliders.push(aabb(0, 113, 200, 1.4, 3));
+    B.concrete.push(box(34, 0.4, 0.6, -81.5, 0, 112.3), box(153, 0.4, 0.6, 21.5, 0, 112.3));
+    colliders.push(aabb(-81.5, 113, 34, 1.4, 3), aabb(21.5, 113, 153, 1.4, 3));
     for (let x = -90; x <= 90; x += 12) {
       B.steel.push(cyl(0.22, 0.28, 0.7, x, 0.4, 111.6, 8));
       B.steel.push(cyl(0.3, 0.3, 0.12, x, 1.1, 111.6, 8));
@@ -419,14 +421,46 @@ export function buildCity(scene, sky) {
     }
   };
 
-  fillQuad(-67.5, -67.5, 26, 40, 0.3);
-  fillQuad(22.5, -67.5, 9, 20);
+  const fillErased = (cx, cz, hmin, hmax, night) => {
+    for (const a of [-1, 1]) {
+      for (const b of [-1, 1]) {
+        const w = 13.6;
+        const d = 13.6;
+        const h = hmin + R() * (hmax - hmin);
+        const u = { value: 0 };
+        const mat = M.makeErasedMaterial(facadeTex[(R() * 8) | 0], u);
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const uv = geo.attributes.uv;
+        for (let f = 0; f < 6; f++) {
+          for (let k = 0; k < 4; k++) {
+            const i = f * 4 + k;
+            uv.setXY(i, (uv.getX(i) * (f < 2 ? d : w)) / 26.4, (uv.getY(i) * h) / 26.4);
+          }
+        }
+        geo.translate(cx + a * 7.9, h / 2, cz + b * 7.9);
+        const mesh = new THREE.Mesh(geo, mat);
+        scene.add(mesh);
+        const col = aabb(cx + a * 7.9, cz + b * 7.9, w, d, h);
+        colliders.push(col);
+        erased.push({ u, full: (h + 6) / 46, night, mesh, collider: col, target: 0, phase: R() * 6 });
+      }
+    }
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(21, 48), M.makeVoidMaterial());
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(cx, 0.06, cz);
+    disc.visible = false;
+    scene.add(disc);
+    voidDiscs.push({ mesh: disc, night, x: cx, z: cz });
+  };
+
+  fillErased(-67.5, -67.5, 26, 40, 4);
+  fillErased(22.5, -67.5, 9, 20, 2);
   fillQuad(-67.5, -22.5, 9, 22);
   fillBig(-22.5, -22.5, 'КИНО', '#ff4040');
   fillRow(22.5, -22.5, 7, 14);
-  fillYard(67.5, -22.5, 9, 18);
+  fillErased(67.5, -22.5, 9, 18, 4);
   fillRow(-67.5, 22.5, 7, 14);
-  fillYard(-22.5, 22.5, 9, 20);
+  fillErased(-22.5, 22.5, 9, 20, 5);
   fillQuad(22.5, 22.5, 8, 18);
   fillBig(67.5, 22.5, 'ГАСТРОНОМ', '#ffb347');
   fillPort(-67.5, 67.5, true);
@@ -489,35 +523,6 @@ export function buildCity(scene, sky) {
   scene.add(doorMesh);
   const warehouseDoor = { mesh: doorMesh, collider: aabb(WH.x - WH.w / 2, WH.z, 0.8, 5, 9), broken: false, vel: new THREE.Vector3() };
 
-  // ---------- white patch ----------
-  const VP = { x: 67.5, z: -67.5 };
-  for (const a of [-1, 1]) {
-    for (const b of [-1, 1]) {
-      const w = 13.6;
-      const d = 13.6;
-      const h = 10 + R() * 13;
-      const u = { value: 0.8 };
-      const mat = M.makeErasedMaterial(facadeTex[(R() * 8) | 0], u);
-      const geo = new THREE.BoxGeometry(w, h, d);
-      const uv = geo.attributes.uv;
-      for (let f = 0; f < 6; f++) {
-        for (let k = 0; k < 4; k++) {
-          const i = f * 4 + k;
-          uv.setXY(i, uv.getX(i) * (f < 2 ? d : w) / 26.4, uv.getY(i) * h / 26.4);
-        }
-      }
-      geo.translate(VP.x + a * 7.9, h / 2, VP.z + b * 7.9);
-      const mesh = new THREE.Mesh(geo, mat);
-      scene.add(mesh);
-      colliders.push(aabb(VP.x + a * 7.9, VP.z + b * 7.9, w, d, h));
-      erased.push({ u, base: 0.74 + R() * 0.16, phase: R() * 6 });
-    }
-  }
-  const voidMesh = new THREE.Mesh(new THREE.CircleGeometry(21, 48), M.makeVoidMaterial());
-  voidMesh.rotation.x = -Math.PI / 2;
-  voidMesh.position.set(VP.x, 0.06, VP.z);
-  scene.add(voidMesh);
-
   // ---------- port ----------
   buildCrane(-30, 104);
   buildCrane(20, 104);
@@ -530,8 +535,19 @@ export function buildCity(scene, sky) {
   lamps.push({ x: 0, y: 14, z: 100, on: true, flicker: true, kind: 2, phase: 3 });
   lamps.push({ x: 88, y: 14, z: 100, on: true, flicker: false, kind: 2, phase: 0 });
   for (const x of [-80, 0, 88]) B.steel.push(cyl(0.1, 0.16, 14, x, 0, 100, 6));
-  B.concrete.push(box(5, 1.3, 88, -60, -0.95, 156));
-  fence(-62.5, 112.6, -57.5, 112.6, 2.2);
+  B.concrete.push(box(9, 1.3, 88, -60, -1.3, 156));
+  colliders.push(aabb(-64.8, 156, 0.6, 90, 1.2), aabb(-55.2, 156, 0.6, 90, 1.2), aabb(-60, 200.3, 10, 0.6, 1.2), aabb(-60, 196, 5.6, 5.6, 30));
+  const gates = {};
+  const makeGate = (name, x, z, w, d, h) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.steel);
+    mesh.position.set(x, h / 2, z);
+    mesh.castShadow = true;
+    scene.add(mesh);
+    const collider = aabb(x, z, w + 0.3, d + 0.3, h);
+    colliders.push(collider);
+    gates[name] = { mesh, collider };
+  };
+  makeGate('lighthouse', -60, 112.6, 9, 0.15, 2.2);
   {
     const lh = new THREE.Group();
     lh.position.set(-60, 0, 196);
@@ -590,8 +606,10 @@ export function buildCity(scene, sky) {
 
   // ---------- backdrop + perimeter ----------
   for (let x = -150; x <= 150; x += 22) {
-    addBuilding(x, -110, 16 + R() * 4, 14, 10 + R() * 22, { bare: true, noShop: true });
-    addBuilding(x + 10, -132, 18 + R() * 4, 16, 14 + R() * 26, { bare: true, noShop: true });
+    if (Math.abs(x) > 30) {
+      addBuilding(x, -110, 16 + R() * 4, 14, 10 + R() * 22, { bare: true, noShop: true });
+      addBuilding(x + 10, -132, 18 + R() * 4, 16, 14 + R() * 26, { bare: true, noShop: true });
+    }
   }
   for (let z = -90; z <= 60; z += 22) {
     for (const s of [-1, 1]) {
@@ -599,8 +617,43 @@ export function buildCity(scene, sky) {
       addBuilding(s * 136, z + 10, 18, 18, 12 + R() * 28, { bare: true, noShop: true });
     }
   }
-  B.concrete.push(box(196, 2.4, 0.3, 0, 0, -97.6), box(0.3, 2.4, 194, -97.6, 0, -0.6), box(0.3, 2.4, 194, 97.6, 0, -0.6));
-  colliders.push(aabb(0, -99, 204, 3, 40), aabb(-99, 8, 3, 214, 40), aabb(99, 8, 3, 214, 40));
+  B.concrete.push(box(92, 2.4, 0.3, -52, 0, -97.6), box(92, 2.4, 0.3, 52, 0, -97.6), box(0.3, 2.4, 194, -97.6, 0, -0.6), box(0.3, 2.4, 194, 97.6, 0, -0.6));
+  colliders.push(aabb(-52.5, -99, 93, 3, 40), aabb(52.5, -99, 93, 3, 40), aabb(-99, 8, 3, 214, 40), aabb(99, 8, 3, 214, 40));
+  makeGate('north', 0, -97.6, 12, 0.3, 2.4);
+
+  // ---------- NII "Zerkalo" ----------
+  {
+    const wall = (x, z, w, d) => {
+      B.concrete.push(box(w, 3, d, x, 0, z));
+      colliders.push(aabb(x, z, w, d, 3));
+    };
+    wall(0, -172, 56, 0.6);
+    wall(-28, -150, 0.6, 44);
+    wall(28, -150, 0.6, 44);
+    wall(-16.5, -128, 23, 0.6);
+    wall(16.5, -128, 23, 0.6);
+    addBuilding(0, -163, 30, 12, 7.5, { variant: 5, noShop: true });
+    signOn(0, -163, 30, 12, 's', 'НИИ «ЗЕРКАЛО»', '#ff3b4f', 6.2, 12, 'архив · 1994');
+    addBuilding(-20, -148, 8, 18, 5, { variant: 2, noShop: true });
+    addBuilding(20, -148, 8, 18, 5, { variant: 2, noShop: true });
+    B.dark.push(box(1.6, 1.3, 0.8, 0, 0, -150));
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 1.6, 1.8) }));
+    scr.position.set(0, 1.0, -149.59);
+    scene.add(scr);
+    colliders.push(aabb(0, -150, 1.6, 0.8, 1.3));
+    for (const [x, z] of [[-10, -138], [10, -138], [-10, -158], [10, -158]]) {
+      B.steel.push(cyl(0.07, 0.1, 6.4, x, 0, z, 6));
+      lamps.push({ x, y: 6.15, z, on: true, flicker: R() < 0.3, kind: 1, phase: R() * 20 });
+    }
+    for (const z of [-106, -120]) {
+      B.steel.push(cyl(0.07, 0.1, 6.4, 6.7, 0, z, 6));
+      lamps.push({ x: 5, y: 6.15, z, on: true, flicker: false, kind: 0, phase: 0 });
+    }
+    for (const [x, z] of [[-12, -155], [12, -155], [-8, -134], [8, -134]]) {
+      B.wood.push(box(1.5, 1.5, 1.5, x, 0, z));
+      colliders.push(aabb(x, z, 1.6, 1.6, 1.5));
+    }
+  }
 
   // ---------- cars ----------
   const carSpots = [
@@ -638,11 +691,12 @@ export function buildCity(scene, sky) {
   addRadio(-52.5, 37.5, Math.PI / 2, 'Бар «Прилив»');
   addRadio(-6, 101, Math.PI, 'Пост порта');
 
-  // ---------- jammer ----------
-  const jammer = { pos: new THREE.Vector3(-20, 0, -77), active: true, mesh: null, ring: null, field: null };
-  {
+  // ---------- jammers ----------
+  const jammers = [];
+  const makeJammer = (x, z) => {
+    const j = { pos: new THREE.Vector3(x, 0, z), active: true, hits: 0, mesh: null, ring: null, field: null, radius: 13 };
     const g = new THREE.Group();
-    g.position.copy(jammer.pos);
+    g.position.copy(j.pos);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 3.4, 8), mats.steel);
     pole.position.y = 1.7;
     const dev = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.7), mats.dark);
@@ -659,12 +713,16 @@ export function buildCity(scene, sky) {
     field.material.side = THREE.DoubleSide;
     g.add(pole, dev, lamp, ring, field);
     scene.add(g);
-    jammer.mesh = lamp;
-    jammer.ring = ring;
-    jammer.field = field;
-    jammer.radius = 13;
-    colliders.push(aabb(jammer.pos.x, jammer.pos.z, 0.5, 0.5, 4));
-  }
+    j.mesh = lamp;
+    j.ring = ring;
+    j.field = field;
+    colliders.push(aabb(x, z, 0.5, 0.5, 4));
+    jammers.push(j);
+    return j;
+  };
+  const jammer = makeJammer(-20, -77);
+  makeJammer(-12, -144);
+  makeJammer(12, -144);
 
   // ---------- flush merged meshes ----------
   const flush = (bucket, material, cast = true, receive = true) => {
@@ -705,27 +763,37 @@ export function buildCity(scene, sky) {
   const lampCol = (l) => {
     const k = LAMP_KINDS[l.kind];
     const c = new THREE.Color(k.color);
-    let on = l.on ? 1 : 0;
-    if (l.on && l.flicker) {
+    let on = l.on && !l.forcedOff ? 1 : 0;
+    if (on && l.flicker) {
       const s = Math.sin(FX.time.value * 23 + l.phase) * Math.sin(FX.time.value * 7.1 + l.phase * 1.7);
       on = s > 0.2 ? 1 : 0.08;
     }
     return { c, on, k };
   };
-  lamps.forEach((l, i) => {
-    const { c, on, k } = lampCol(l);
-    const big = l.kind === 2 ? 2.4 : 1;
-    m4.makeTranslation(l.x, l.y, l.z);
-    bulbs.setMatrixAt(i, m4);
-    bulbs.setColorAt(i, col.copy(c).multiplyScalar(on * k.bulb));
-    m4.makeTranslation(l.x, l.y - 3.05 * big, l.z);
-    cones.setMatrixAt(i, m4);
-    cones.setColorAt(i, col.copy(c).multiplyScalar(on * k.cone * 0.3));
-    m4.makeScale(9 * big, 1, 9 * big);
-    m4.setPosition(l.x, 0.07, l.z);
-    glows.setMatrixAt(i, m4);
-    glows.setColorAt(i, col.copy(c).multiplyScalar(on * 0.14));
-  });
+  const paintLamps = () => {
+    lamps.forEach((l, i) => {
+      const { c, on, k } = lampCol(l);
+      const big = l.kind === 2 ? 2.4 : 1;
+      m4.makeTranslation(l.x, l.y, l.z);
+      bulbs.setMatrixAt(i, m4);
+      bulbs.setColorAt(i, col.copy(c).multiplyScalar(on * k.bulb));
+      m4.makeTranslation(l.x, l.y - 3.05 * big, l.z);
+      cones.setMatrixAt(i, m4);
+      cones.setColorAt(i, col.copy(c).multiplyScalar(on * k.cone * 0.3));
+      m4.makeScale(9 * big, 1, 9 * big);
+      m4.setPosition(l.x, 0.07, l.z);
+      glows.setMatrixAt(i, m4);
+      glows.setColorAt(i, col.copy(c).multiplyScalar(on * 0.14));
+    });
+    bulbs.instanceMatrix.needsUpdate = true;
+    cones.instanceMatrix.needsUpdate = true;
+    glows.instanceMatrix.needsUpdate = true;
+    bulbs.instanceColor.needsUpdate = true;
+    cones.instanceColor.needsUpdate = true;
+    glows.instanceColor.needsUpdate = true;
+  };
+  paintLamps();
+  let lampsDirty = false;
   bulbs.frustumCulled = false;
   cones.frustumCulled = false;
   glows.frustumCulled = false;
@@ -761,6 +829,16 @@ export function buildCity(scene, sky) {
     voidCenter: new THREE.Vector3(VP.x, 0, VP.z),
     lighthouseGate: new THREE.Vector3(-60, 0, 110.5),
     guardPath: [new THREE.Vector3(-24, 0, -79.5), new THREE.Vector3(-16.5, 0, -79.5), new THREE.Vector3(-16.5, 0, -73.5), new THREE.Vector3(-24, 0, -73.5)],
+    niiGate: new THREE.Vector3(0, 0, -124),
+    niiTerminal: new THREE.Vector3(0, 0, -148.6),
+    lighthouseDoor: new THREE.Vector3(-60, 0, 192.6),
+    lighthouseArena: new THREE.Vector3(-60, 0, 172),
+    tonya: new THREE.Vector3(41, 0, -7.5),
+    ignat: new THREE.Vector3(-49, 0, 40),
+    elena: new THREE.Vector3(-67.5, 0, -22.5),
+    stationYard: new THREE.Vector3(-25, 0, -52),
+    niiPathA: [new THREE.Vector3(-14, 0, -136), new THREE.Vector3(14, 0, -136), new THREE.Vector3(14, 0, -160), new THREE.Vector3(-14, 0, -160)],
+    niiPathB: [new THREE.Vector3(-8, 0, -142), new THREE.Vector3(-8, 0, -156), new THREE.Vector3(8, 0, -156), new THREE.Vector3(8, 0, -142)],
   };
 
   function update(dt, t, p) {
@@ -777,9 +855,13 @@ export function buildCity(scene, sky) {
       const ph = (t * 0.7 + i * 0.5) % 1;
       m.color.setRGB(ph < 0.12 ? 4 : 0.25, ph < 0.12 ? 0.1 : 0.01, ph < 0.12 ? 0.08 : 0.01);
     });
+    if (lampsDirty) {
+      paintLamps();
+      lampsDirty = false;
+    }
     let dirty = false;
     lamps.forEach((l, i) => {
-      if (!l.flicker) return;
+      if (!l.flicker || l.forcedOff) return;
       const { c, on, k } = lampCol(l);
       bulbs.setColorAt(i, col.copy(c).multiplyScalar(on * k.bulb));
       cones.setColorAt(i, col.copy(c).multiplyScalar(on * k.cone * 0.3));
@@ -796,7 +878,7 @@ export function buildCity(scene, sky) {
       poolT = 0.2;
       const near = [];
       for (const l of lamps) {
-        if (!l.on) continue;
+        if (!l.on || l.forcedOff) continue;
         const d = Math.hypot(l.x - p.x, l.z - p.z);
         if (d < 46) near.push([d, l]);
       }
@@ -823,7 +905,7 @@ export function buildCity(scene, sky) {
       if (!pl.userData.lamp) continue;
       const l = pl.userData.lamp;
       let on = 1;
-      if (l.flicker) {
+      if (l.flicker && !l.forcedOff) {
         const s = Math.sin(t * 23 + l.phase) * Math.sin(t * 7.1 + l.phase * 1.7);
         on = s > 0.2 ? 1 : 0.1;
       }
@@ -834,19 +916,39 @@ export function buildCity(scene, sky) {
       buildCity.boat.position.y = -0.3 + Math.sin(t * 0.6) * 0.08;
       buildCity.boat.rotation.z = Math.sin(t * 0.45) * 0.015;
     }
-    for (const e of erased) e.u.value = e.base + Math.sin(t * 0.35 + e.phase) * 0.05;
+    for (const e of erased) {
+      e.u.value += (e.target - e.u.value) * Math.min(1, dt * 0.6);
+      if (e.u.value > 0.02) e.u.value += Math.sin(t * 0.35 + e.phase) * 0.004;
+    }
     for (const r of radios) {
       r.on += ((r.active ? 1 : 0) - r.on) * Math.min(1, dt * 3);
       const pulse = 0.75 + 0.25 * Math.sin(t * 2.2 + r.pos.x);
       r.dial.color.setRGB(0.25 + r.on * 4 * pulse, 0.14 + r.on * 2.3 * pulse, 0.03 + r.on * 0.5 * pulse);
       r.glow.intensity = r.on * 26 * pulse;
     }
-    if (jammer.active) {
-      jammer.mesh.scale.setScalar(1 + 0.2 * Math.sin(t * 9));
-      jammer.ring.material.opacity = 0.55 + 0.3 * Math.sin(t * 4);
-      jammer.field.material.uniforms.uPower.value = 0.2 + 0.08 * Math.sin(t * 4);
+    for (const j of jammers) {
+      if (!j.active) continue;
+      j.mesh.scale.setScalar(1 + 0.2 * Math.sin(t * 9));
+      j.ring.material.opacity = 0.55 + 0.3 * Math.sin(t * 4);
+      j.field.material.uniforms.uPower.value = 0.2 + 0.08 * Math.sin(t * 4);
     }
   }
 
-  return { colliders, lamps, radios, fires, points, erased, warehouseDoor, jammer, mats, update, WH, VP };
+  function setNight(n, mirror) {
+    for (const e of erased) {
+      e.target = mirror || n >= e.night ? e.full : 0;
+      e.collider.off = mirror && n >= e.night;
+    }
+    for (const v of voidDiscs) v.mesh.visible = mirror || n >= v.night;
+    gates.lighthouse.collider.off = n >= 2;
+    gates.lighthouse.mesh.visible = n < 2;
+    gates.north.collider.off = n >= 2;
+    gates.north.mesh.visible = n < 2;
+    lamps.forEach((l, i) => {
+      l.forcedOff = mirror || (n >= 4 && i % 2 === 1) || (n === 3 && i % 3 === 0);
+    });
+    lampsDirty = true;
+  }
+
+  return { colliders, lamps, radios, fires, points, erased, voidDiscs, gates, jammers, warehouseDoor, jammer, mats, update, setNight, WH, VP };
 }

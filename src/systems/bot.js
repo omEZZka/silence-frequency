@@ -30,22 +30,33 @@ export class Bot {
     this.tickT = (this.tickT || 0) + dt;
     if (this.tickT > 3) {
       this.tickT = 0;
-      this.log('tick', g.state, 'locked=' + g.locked, 'dlg=' + !!g.ui.dlg, 'ci=' + (g.currentInteract && g.currentInteract.label), 'lenya=' + (g.story.lenya ? g.story.lenya.state : '-'), 'grisha=' + !!g.story.flags.grishaFreed);
+      this.log('tick', g.state, 'locked=' + g.locked, 'dlg=' + !!g.ui.dlg, 'ci=' + (g.currentInteract && g.currentInteract.label), 'lenya=' + (g.story.lenya ? g.story.lenya.state : '-'), 'grisha=' + !!g.story.f.grishaFreed);
+    }
+    if (g.state === 'nightend') {
+      const b = document.getElementById('btn-next');
+      if (b && !b.classList.contains('hidden')) {
+        this.log('next night');
+        b.click();
+      }
+      return;
     }
     if (g.state !== 'play') return;
     if (g.ui.dlg) {
       this.dlgT += dt;
       if (this.dlgT > 0.6) {
         this.dlgT = 0;
-        document.getElementById('dialogue').dispatchEvent(new Event('pointerdown'));
+        const c = document.querySelector('#d-choices button');
+        if (c) c.dispatchEvent(new Event('pointerdown'));
+        else document.getElementById('dialogue').dispatchEvent(new Event('pointerdown'));
       }
       return;
     }
     if (g.locked) return;
     inp.held.mid = false;
     p.energy = p.maxEnergy;
-    const j = g.city.jammer;
-    if (j.active && this.obj.toLowerCase().includes('архив')) {
+    const m0 = g.markers.find((x) => !x.optional);
+    const j = g.city.jammers.find((x) => x.active && (x.pos.distanceTo(p.pos) < 45 || (m0 && x.pos.distanceTo(m0.pos) < 45)));
+    if (j) {
       this.tp(j.pos.x + 2.5, j.pos.z + 0.6);
       inp.pressed.low = true;
       return;
@@ -84,6 +95,12 @@ export class Bot {
     const f = g.nearestForgotten(p.pos, 10);
     if (f) {
       inp.held.mid = true;
+      this.idleT = 0;
+      return;
+    }
+    if (this.obj.includes('НИИ') && g.story.niiClear && g.story.niiClear()) {
+      const t = g.city.points.niiTerminal;
+      this.tp(t.x + 0.9, t.z + 0.9);
       this.idleT = 0;
       return;
     }
