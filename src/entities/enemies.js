@@ -1,0 +1,577 @@
+import * as THREE from 'three';
+import { FX } from '../gfx/renderer.js';
+import { buildHumanoid, animateHumanoid } from './humanoid.js';
+import { resolveCircle, angleDiff, segmentHit } from '../systems/collision.js';
+import { makePaleMaterial, makeStaticMaterial, makeConeMaterial } from '../gfx/materials.js';
+
+class Enemy {
+  constructor(game, x, z) {
+    this.g = game;
+    this.pos = new THREE.Vector3(x, 0, z);
+    this.home = new THREE.Vector3(x, 0, z);
+    this.yaw = Math.random() * 6.28;
+    this.alive = true;
+    this.targetable = true;
+    this.radius = 0.5;
+    this.centerY = 1.2;
+    this.kind = 'enemy';
+    this.root = null;
+  }
+
+  dist(p) {
+    return Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
+  }
+
+  faceTo(x, z, dt, rate = 8) {
+    this.yaw += angleDiff(Math.atan2(x - this.pos.x, z - this.pos.z), this.yaw) * Math.min(1, dt * rate);
+  }
+
+  moveToward(x, z, speed, dt) {
+    const dx = x - this.pos.x;
+    const dz = z - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.05) return d;
+    const s = Math.min(speed * dt, d);
+    this.pos.x += (dx / d) * s;
+    this.pos.z += (dz / d) * s;
+    resolveCircle(this.pos, this.radius, this.g.colliders);
+    return d;
+  }
+
+  knock(dist, from) {
+    const dx = this.pos.x - from.x;
+    const dz = this.pos.z - from.z;
+    const d = Math.hypot(dx, dz) || 1;
+    this.pos.x += (dx / d) * dist;
+    this.pos.z += (dz / d) * dist;
+    resolveCircle(this.pos, this.radius, this.g.colliders);
+  }
+
+  beam() {}
+
+  reset() {}
+
+  remove() {
+    this.alive = false;
+    this.targetable = false;
+    if (this.root) this.g.gfx.scene.remove(this.root);
+  }
+}
+
+export class Forgotten extends Enemy {
+  constructor(game, x, z, o = {}) {
+    super(game, x, z);
+    this.kind = 'forgotten';
+    this.mat = makePaleMaterial();
+    this.h = buildHumanoid({ pale: true, paleMat: this.mat, scale: o.scale ?? 1 });
+    const em = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.4 });
+    this.eyes = new THREE.Group();
+    for (const sx of [-0.055, 0.055]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), em);
+      e.position.set(sx, 0.16, 0.15);
+      this.eyes.add(e);
+    }
+    this.eyes.scale.setScalar(0.001);
+    this.h.neck.add(this.eyes);
+    this.root = this.h.root;
+    this.root.position.copy(this.pos);
+    game.gfx.scene.add(this.root);
+    this.name = o.name || 'Забытый';
+    this.line = o.line || '...';
+    this.tag = o.tag;
+    this.passive = !!o.passive;
+    this.speedMul = o.speed ?? 1;
+    this.state = 'wander';
+    this.memory = 0;
+    this.dissolve = 0;
+    this.waitT = Math.random() * 3;
+    this.target = this.home.clone();
+    this.lastHeard = new THREE.Vector3();
+    this.attackCd = 0;
+    this.stunT = 0;
+    this.windT = 0;
+    this.saveT = 0;
+    this.lostT = 0;
+    this.beamed = false;
+    this.spoke = false;
+  }
+
+  get u() {
+    return this.mat.userData.u;
+  }
+
+  reset() {
+    if (this.state === 'saved') return;
+    this.pos.copy(this.home);
+    this.state = 'wander';
+    this.memory = 0;
+    this.stunT = 0;
+    this.windT = 0;
+  }
+
+  onLow(pl) {
+    if (this.state === 'saved' || this.state === 'dying') return;
+    this.state = 'stunned';
+    this.stunT = 2.8;
+    this.windT = 0;
+    this.knock(3.5, pl.pos);
+  }
+
+  onHigh() {
+    if (this.state === 'saved' || this.state === 'dying') return;
+    this.dissolve += 0.5;
+    this.state = 'dying';
+    this.u.uDissolve.value = Math.min(0.8, this.dissolve * 0.6);
+    this.g.audio.dissolve();
+    if (this.dissolve >= 1) {
+      this.g.fx.burst({ x: this.pos.x, y: 1.2, z: this.pos.z }, 46, 0xffffff, 6, 0.45, 0.9, 0.5);
+      this.g.stats.erased++;
+      this.g.onErased(this);
+      this.remove();
+    }
+  }
+
+  beam(dt) {
+    if (this.state === 'saved' || this.state === 'dying') return;
+    this.beamed = true;
+    if (this.state !== 'remembering') {
+      this.state = 'remembering';
+      this.lostT = 0;
+      this.g.onRememberStart(this);
+    }
+    this.memory += dt / 2.4;
+    if (Math.random() < 0.6) {
+      const a = Math.random() * 6.28;
+      this.g.fx.spawn(
+        this.pos.x + Math.cos(a) * 0.6, 0.3 + Math.random() * 1.6, this.pos.z + Math.sin(a) * 0.6,
+        -Math.cos(a) * 0.6, 1.2, -Math.sin(a) * 0.6,
+        0.4, 0.95, 1.0, 0.22, 0.6
+      );
+    }
+    if (this.memory >= 1) this.save();
+  }
+
+  save() {
+    this.state = 'saved';
+    this.saveT = 0;
+    this.targetable = false;
+    this.g.stats.saved++;
+    this.g.audio.save();
+    this.g.fx.burst({ x: this.pos.x, y: 1.3, z: this.pos.z }, 40, 0xffd9a0, 5, 0.4, 1.0, 0.6);
+    this.g.player.energy = Math.min(this.g.player.maxEnergy, this.g.player.energy + 15);
+    this.g.onSaved(this);
+  }
+
+  update(dt) {
+    const g = this.g;
+    const p = g.player;
+    const d = this.dist(p.pos);
+    this.attackCd -= dt;
+    switch (this.state) {
+      case 'wander': {
+        this.waitT -= dt;
+        if (this.waitT <= 0) {
+          const a = Math.random() * 6.28;
+          const r = Math.random() * 4;
+          this.target.set(this.home.x + Math.cos(a) * r, 0, this.home.z + Math.sin(a) * r);
+          this.waitT = 2 + Math.random() * 4;
+        }
+        const dd = this.moveToward(this.target.x, this.target.z, 1.0, dt);
+        if (dd > 0.3) this.faceTo(this.target.x, this.target.z, dt, 3);
+        if (!this.passive && !p.dead && d < p.noise) {
+          this.state = 'chase';
+          this.lastHeard.copy(p.pos);
+          g.onHeard(this);
+        }
+        break;
+      }
+      case 'chase': {
+        if (d < p.noise + 1.5) this.lastHeard.copy(p.pos);
+        this.faceTo(this.lastHeard.x, this.lastHeard.z, dt, 6);
+        const dd = this.moveToward(this.lastHeard.x, this.lastHeard.z, 3.5 * this.speedMul, dt);
+        if (d < 1.5 && this.attackCd <= 0) {
+          this.state = 'wind';
+          this.windT = 0.5;
+        } else if (dd < 0.4 && d > p.noise + 1.5) {
+          this.state = 'search';
+          this.waitT = 2.5;
+        }
+        break;
+      }
+      case 'wind': {
+        this.faceTo(p.pos.x, p.pos.z, dt, 10);
+        this.windT -= dt;
+        if (this.windT <= 0) {
+          if (d < 2.0) p.hurt(12, this.pos);
+          this.state = 'chase';
+          this.attackCd = 1.3;
+        }
+        break;
+      }
+      case 'search': {
+        this.waitT -= dt;
+        if (d < p.noise) {
+          this.state = 'chase';
+          this.lastHeard.copy(p.pos);
+        } else if (this.waitT <= 0) {
+          this.state = 'wander';
+        }
+        break;
+      }
+      case 'stunned': {
+        this.stunT -= dt;
+        if (this.stunT <= 0) this.state = 'wander';
+        break;
+      }
+      case 'remembering': {
+        if (this.beamed) {
+          this.lostT = 0;
+        } else {
+          this.lostT += dt;
+          if (this.lostT > 0.5) {
+            if (this.passive) this.state = 'wander';
+            else {
+              this.state = 'chase';
+              this.lastHeard.copy(p.pos);
+            }
+          }
+        }
+        break;
+      }
+      case 'saved': {
+        this.saveT += dt;
+        this.u.uMem.value = Math.min(1, this.saveT / 1.2);
+        this.eyes.scale.setScalar(Math.max(0.001, Math.min(1, this.saveT / 1.2)));
+        if (this.saveT > 2.2 && !this.spoke) {
+          this.spoke = true;
+          g.ui.say(this.name, this.line);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    this.beamed = false;
+    const sp = this.state === 'chase' ? 3.5 : this.state === 'wander' ? 0.8 : 0;
+    animateHumanoid(this.h, dt, sp, {
+      forgotten: true,
+      kneel: this.state === 'stunned' || this.state === 'saved' || this.state === 'remembering',
+      wind: this.state === 'wind',
+    });
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+  }
+}
+
+export class StaticBlob extends Enemy {
+  constructor(game, x, z, o = {}) {
+    super(game, x, z);
+    this.kind = 'static';
+    this.scale = o.scale ?? 1;
+    this.mat = makeStaticMaterial(game.gfx.scene.fog);
+    this.root = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 5), this.mat);
+    this.root.scale.setScalar(this.scale);
+    this.centerY = 1.3;
+    this.radius = 0.6 * this.scale;
+    this.root.position.set(x, this.centerY, z);
+    game.gfx.scene.add(this.root);
+    this.maxHp = o.hp ?? 100;
+    this.hp = this.maxHp;
+    this.stunT = 0;
+    this.cd = 0;
+    this.vel = new THREE.Vector3();
+    this.hit = 0;
+    this.phase = Math.random() * 10;
+    this.aggro = o.aggro ?? 18;
+    this.speed = o.speed ?? 5.2;
+    this.contact = 14;
+  }
+
+  reset() {
+    this.pos.copy(this.home);
+    this.vel.set(0, 0, 0);
+    this.hp = this.maxHp;
+    this.stunT = 0;
+  }
+
+  onLow(pl) {
+    this.vel.set(this.pos.x - pl.pos.x, 0, this.pos.z - pl.pos.z).normalize().multiplyScalar(13);
+    this.stunT = 1.6;
+  }
+
+  onHigh() {
+    this.hp -= 36;
+    this.hit = 1;
+    this.g.audio.hit();
+    if (this.hp <= 0) this.die();
+  }
+
+  die() {
+    this.g.fx.burst({ x: this.pos.x, y: this.centerY, z: this.pos.z }, 44, 0xffffff, 8, 0.5, 0.6);
+    this.g.audio.dissolve();
+    this.g.stats.statics++;
+    this.g.onStaticDead(this);
+    this.remove();
+  }
+
+  update(dt) {
+    const g = this.g;
+    const p = g.player;
+    const d = this.dist(p.pos);
+    const t = FX.time.value;
+    this.cd -= dt;
+    this.stunT -= dt;
+    this.hit = Math.max(0, this.hit - dt * 5);
+    this.mat.uniforms.uHit.value = this.hit;
+    if (this.stunT <= 0 && !p.dead && d < this.aggro) {
+      const a = Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z) + Math.sin(t * 2 + this.phase) * 0.5;
+      this.vel.x += (Math.sin(a) * this.speed - this.vel.x) * Math.min(1, dt * 2.5);
+      this.vel.z += (Math.cos(a) * this.speed - this.vel.z) * Math.min(1, dt * 2.5);
+      if (d < this.radius + 0.8 && this.cd <= 0) {
+        if (p.hurt(this.contact, this.pos)) this.cd = 0.9;
+        this.vel.multiplyScalar(-1.2);
+      }
+    } else {
+      this.vel.multiplyScalar(Math.max(0, 1 - dt * 3));
+    }
+    this.pos.x = Math.max(-96, Math.min(96, this.pos.x + this.vel.x * dt));
+    this.pos.z = Math.max(-96, Math.min(111, this.pos.z + this.vel.z * dt));
+    this.root.position.set(this.pos.x, this.centerY + Math.sin(t * 1.7 + this.phase) * 0.25, this.pos.z);
+  }
+}
+
+export class Howl extends StaticBlob {
+  constructor(game, x, z) {
+    super(game, x, z, { scale: 2.3, hp: 720, speed: 3.3, aggro: 80 });
+    this.kind = 'boss';
+    this.centerY = 2.3;
+    this.radius = 1.4;
+    this.spawned = 0;
+    this.blastT = 4;
+    this.blast = 0;
+    this.contact = 20;
+  }
+
+  reset() {
+    this.vel.set(0, 0, 0);
+    this.stunT = 0;
+    this.blast = 0;
+  }
+
+  spawnMinions() {
+    const g = this.g;
+    for (let i = 0; i < 3; i++) {
+      const a = Math.random() * 6.28;
+      g.spawnEnemy(new StaticBlob(g, this.pos.x + Math.cos(a) * 4, this.pos.z + Math.sin(a) * 4, { aggro: 60 }));
+    }
+    g.audio.alarm();
+    g.shake(0.5);
+  }
+
+  update(dt) {
+    super.update(dt);
+    const g = this.g;
+    const p = g.player;
+    this.blastT -= dt;
+    if (this.blast > 0) {
+      this.blast -= dt;
+      if (this.blast <= 0) {
+        g.fx.ring(this.pos, 10, 0.5, 0xffffff);
+        g.fx.burst({ x: this.pos.x, y: 1.5, z: this.pos.z }, 60, 0xffffff, 12, 0.6, 0.7);
+        g.audio.explode();
+        g.shake(0.9);
+        if (this.dist(p.pos) < 10) p.hurt(28, this.pos);
+      }
+    } else if (this.blastT <= 0 && this.dist(p.pos) < 16) {
+      this.blast = 1.15;
+      this.blastT = 6.5;
+      g.fx.ring(this.pos, 10, 1.15, 0xff2030, 0.1, 0.05);
+      g.audio.alarm();
+    }
+    const k = this.hp / this.maxHp;
+    if (this.spawned === 0 && k < 0.66) {
+      this.spawned = 1;
+      this.spawnMinions();
+    }
+    if (this.spawned === 1 && k < 0.33) {
+      this.spawned = 2;
+      this.spawnMinions();
+    }
+  }
+}
+
+export class Guard extends Enemy {
+  constructor(game, path) {
+    super(game, path[0].x, path[0].z);
+    this.kind = 'guard';
+    this.path = path;
+    this.wp = 1;
+    this.radius = 0.45;
+    this.h = buildHumanoid({ coat: 0x15171a, skin: 0xc9a184, pants: 0x0e0f11, hood: true, accent: 0x8a0f0a });
+    this.lanternMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.4) });
+    const lan = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.12), this.lanternMat);
+    lan.position.set(0, -0.72, 0.05);
+    this.h.armR.add(lan);
+    const cg = new THREE.ConeGeometry(2.6, 11, 20, 1, true);
+    cg.translate(0, -5.5, 0);
+    cg.rotateX(-Math.PI / 2);
+    this.cone = new THREE.Mesh(cg, makeConeMaterial(0xffd9a0, 0.75));
+    this.cone.position.set(0.3, 0.45, 0.35);
+    this.h.hips.add(this.cone);
+    this.root = this.h.root;
+    this.root.position.copy(this.pos);
+    game.gfx.scene.add(this.root);
+    this.state = 'patrol';
+    this.susp = 0;
+    this.fireCd = 1.5;
+    this.stunT = 0;
+    this.alarmed = false;
+    this.speedNow = 0;
+  }
+
+  reset() {
+    if (this.state === 'ko') return;
+    this.state = 'patrol';
+    this.susp = 0;
+    this.cone.visible = true;
+  }
+
+  onLow() {
+    if (this.state === 'ko') return;
+    this.state = 'stunned';
+    this.stunT = 4.5;
+    this.susp = 0;
+    this.cone.visible = false;
+  }
+
+  ko() {
+    this.state = 'ko';
+    this.targetable = false;
+    this.cone.visible = false;
+    this.lanternMat.color.setRGB(0.05, 0.04, 0.03);
+    this.g.audio.hit();
+    this.g.onGuardKO(this);
+  }
+
+  fire() {
+    const g = this.g;
+    const p = g.player;
+    const a = new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * 0.5, 1.3, this.pos.z + Math.cos(this.yaw) * 0.5);
+    const b = new THREE.Vector3(p.pos.x, 1.2, p.pos.z);
+    g.fx.bolt(a, b, 0xff3030, 0.09, 0.25);
+    g.audio.staticBurst(0.4, 0.4);
+    if (p.hurt(8, this.pos)) {
+      p.energy = Math.max(0, p.energy - 30);
+      g.fxStatic = 0.8;
+    }
+  }
+
+  update(dt) {
+    const g = this.g;
+    const p = g.player;
+    const d = this.dist(p.pos);
+    g.dynamicInteract = null;
+    if (this.state === 'ko') {
+      animateHumanoid(this.h, dt, 0, { kneel: true });
+      return;
+    }
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const dot = d > 0.001 ? (fx * (p.pos.x - this.pos.x) + fz * (p.pos.z - this.pos.z)) / d : 1;
+    if (this.state === 'stunned') {
+      this.stunT -= dt;
+      if (this.stunT <= 0) {
+        this.state = 'patrol';
+        this.cone.visible = true;
+      } else if (d < 2.2) {
+        g.dynamicInteract = { pos: this.pos, r: 2.4, label: 'Вырубить сторожа', on: () => this.ko() };
+      }
+    } else {
+      let seen = false;
+      if (!p.dead && d < 13 && dot > 0.86) seen = segmentHit(this.pos.x, this.pos.z, p.pos.x, p.pos.z, g.colliders, 1.5) >= 1;
+      if (!p.dead && d < p.noise * 0.75) seen = true;
+      if (seen) {
+        this.susp += dt * (d < 6 ? 2.2 : 1.2);
+        if (this.state !== 'alert' && this.susp >= 1) {
+          this.state = 'alert';
+          g.onGuardAlert(this);
+        }
+      } else {
+        this.susp = Math.max(0, this.susp - dt * 0.5);
+      }
+      if (this.state === 'alert') {
+        this.faceTo(p.pos.x, p.pos.z, dt, 6);
+        this.fireCd -= dt;
+        if (this.fireCd <= 0 && d < 17 && segmentHit(this.pos.x, this.pos.z, p.pos.x, p.pos.z, g.colliders, 1.5) >= 1) {
+          this.fireCd = 2.0;
+          this.fire();
+        }
+        if (!seen && this.susp <= 0) this.state = 'patrol';
+        this.speedNow = 0;
+      } else {
+        const t = this.path[this.wp];
+        this.faceTo(t.x, t.z, dt, 4);
+        if (this.moveToward(t.x, t.z, 1.5, dt) < 0.4) this.wp = (this.wp + 1) % this.path.length;
+        this.speedNow = 1.5;
+        if (this.susp < 0.3 && d < 1.9 && dot < -0.2) {
+          g.dynamicInteract = { pos: this.pos, r: 2.2, label: 'Оглушить со спины', on: () => this.ko() };
+        }
+      }
+    }
+    animateHumanoid(this.h, dt, this.speedNow, { kneel: this.state === 'stunned' });
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+  }
+}
+
+export class Npc {
+  constructor(game, x, z, o = {}) {
+    this.g = game;
+    this.pos = new THREE.Vector3(x, 0, z);
+    this.yaw = o.yaw ?? 0;
+    this.name = o.name || '';
+    this.h = buildHumanoid(o);
+    this.root = this.h.root;
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+    game.gfx.scene.add(this.root);
+    this.alive = true;
+    this.target = null;
+    this.speed = 0;
+    this.speedNow = 0;
+    this.kneel = !!o.kneel;
+  }
+
+  walkTo(x, z, speed = 3.5) {
+    this.target = new THREE.Vector3(x, 0, z);
+    this.speed = speed;
+  }
+
+  update(dt) {
+    if (!this.alive) return;
+    if (this.target) {
+      const dx = this.target.x - this.pos.x;
+      const dz = this.target.z - this.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.5) {
+        this.alive = false;
+        this.g.gfx.scene.remove(this.root);
+        return;
+      }
+      const s = Math.min(this.speed * dt, d);
+      this.pos.x += (dx / d) * s;
+      this.pos.z += (dz / d) * s;
+      this.yaw = Math.atan2(dx, dz);
+      this.speedNow = this.speed;
+    } else {
+      this.speedNow = 0;
+      const p = this.g.player;
+      if (p.pos.distanceTo(this.pos) < 6) {
+        this.yaw += angleDiff(Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z), this.yaw) * Math.min(1, dt * 3);
+      }
+    }
+    animateHumanoid(this.h, dt, this.speedNow, { kneel: this.kneel });
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "silence-frequency",
+  "version": "0.1.0",
+  "description": "ЧАСТОТА ТИШИНЫ — сюжетный 3D action-adventure (прототип первой ночи)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

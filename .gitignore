@@ -1,0 +1,8 @@
+node_modules/
+www/game.js
+www/_dbg.html
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.log
