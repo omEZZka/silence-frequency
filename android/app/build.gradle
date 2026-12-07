@@ -14,10 +14,23 @@ android {
         versionName "0.1.0"
     }
 
+    signingConfigs {
+        prototype {
+            storeFile file('../debug-prototype.keystore')
+            storeType 'PKCS12'
+            storePassword 'prototype'
+            keyAlias 'prototype'
+            keyPassword 'prototype'
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig signingConfigs.prototype
+        }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.prototype
         }
     }
 

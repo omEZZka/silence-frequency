@@ -18,34 +18,26 @@ function b64ToBuffer(b64) {
   return out.buffer;
 }
 
-function splitSkin(mesh) {
-  const g = mesh.geometry;
-  if (!g.attributes.skinIndex || mesh.skeleton.bones.length < 10) return false;
-  const skinIdx = g.attributes.skinIndex;
-  const skinW = g.attributes.skinWeight;
-  const idx = g.index;
-  const skinJoints = new Set();
-  mesh.skeleton.bones.forEach((b, i) => {
-    if (/Head$|LeftHand$|RightHand$/.test(b.name)) skinJoints.add(i);
-  });
-  const body = [];
-  const skin = [];
-  for (let t = 0; t < idx.count; t += 3) {
-    let w = 0;
-    for (let k = 0; k < 3; k++) {
-      const v = idx.getX(t + k);
-      for (let c = 0; c < 4; c++) {
-        if (skinJoints.has(skinIdx.getComponent(v, c))) w += skinW.getComponent(v, c);
+function measureBoxes(scene, facing) {
+  const boxes = {};
+  const v = new THREE.Vector3();
+  scene.traverse((m) => {
+    if (!m.isSkinnedMesh || /visor/i.test(m.name) || !m.geometry.attributes.skinIndex) return;
+    const g = m.geometry;
+    const si = g.attributes.skinIndex;
+    const sw = g.attributes.skinWeight;
+    const idxOf = (re) => m.skeleton.bones.map((b, i) => (re.test(b.name) ? i : -1)).filter((i) => i >= 0);
+    const groups = { head: idxOf(/Head$/), neck: idxOf(/Neck$/), torso: idxOf(/Spine1$|Spine2$/) };
+    for (const [name, js] of Object.entries(groups)) {
+      const box = boxes[name] || (boxes[name] = new THREE.Box3());
+      for (let i = 0; i < si.count; i++) {
+        let w = 0;
+        for (let c = 0; c < 4; c++) if (js.includes(si.getComponent(i, c))) w += sw.getComponent(i, c);
+        if (w > 0.5) box.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).applyAxisAngle(Y, facing));
       }
     }
-    const dst = w / 3 > 0.5 ? skin : body;
-    dst.push(idx.getX(t), idx.getX(t + 1), idx.getX(t + 2));
-  }
-  g.setIndex([...body, ...skin]);
-  g.clearGroups();
-  g.addGroup(0, body.length, 0);
-  g.addGroup(body.length, skin.length, 1);
-  return true;
+  });
+  return boxes;
 }
 
 function prepare(key, gltf) {
@@ -87,10 +79,7 @@ function prepare(key, gltf) {
     neck: find(B('Neck'), B('Head'), Z),
     tilt: find(B('Neck'), B('Head'), X),
   };
-  scene.traverse((m) => {
-    if (m.isSkinnedMesh && !/Joints/i.test(m.name) && !/visor/i.test(m.name)) splitSkin(m);
-  });
-  return { scene, clips: gltf.animations, facing, cal };
+  return { scene, clips: gltf.animations, facing, cal, boxes: measureBoxes(scene, facing) };
 }
 
 export function loadModels() {
@@ -136,20 +125,15 @@ export function createRig(key, o = {}) {
   });
   if (o.material) {
     for (const m of meshes) m.material = o.material;
-  } else if (key === 'xbot') {
-    const coat = new THREE.MeshStandardMaterial({ color: o.coat ?? 0x1c2b36, roughness: 0.72, metalness: 0.08 });
-    const skin = new THREE.MeshStandardMaterial({ color: o.skin ?? 0xd9a98a, roughness: 0.6 });
-    const joint = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.45, metalness: 0.5 });
-    for (const m of meshes) m.material = /Joints/i.test(m.name) ? joint : [coat, skin];
   } else {
-    visorMat = new THREE.MeshBasicMaterial({ color: o.visor ?? 0x0a0b0d });
     for (const m of meshes) {
       if (/visor/i.test(m.name)) {
+        visorMat = new THREE.MeshBasicMaterial({ color: o.visor ?? 0x0a0b0d });
         m.material = visorMat;
         m.castShadow = false;
       } else {
         const mat = m.material.clone();
-        mat.color.set(o.coat ?? 0x8a8f96);
+        if (o.tint && !/Joints/i.test(m.name)) mat.color.multiply(new THREE.Color(o.tint));
         m.material = mat;
       }
     }
@@ -177,7 +161,7 @@ export function createRig(key, o = {}) {
     bones[c.bone.replace('mixamorig', '')].quaternion.multiply(tmpQ.setFromAxisAngle(c.axis, c.sign * a));
   };
   return {
-    root, model, inner, bones, info, mixer, acts, cal: S.cal, w, visorMat,
+    root, model, inner, bones, info, mixer, acts, cal: S.cal, w, visorMat, boxes: S.boxes,
     attach(boneName, obj, pos, euler = [0, 0, 0]) {
       const bone = bones[boneName];
       root.updateMatrixWorld(true);
@@ -187,17 +171,17 @@ export function createRig(key, o = {}) {
       bone.add(obj);
     },
     update(dt, speed, pose = {}) {
-      const run = speed > 3.4;
+      const run = speed > 2.4;
       const walk = speed > 0.25 && !run;
-      const k = Math.min(1, dt * 8);
+      const k = Math.min(1, dt * 6);
       w.idle += ((walk || run ? 0 : 1) - w.idle) * k;
       w.walk += ((walk ? 1 : 0) - w.walk) * k;
       w.run += ((run ? 1 : 0) - w.run) * k;
       acts.idle.setEffectiveWeight(w.idle);
       acts.walk.setEffectiveWeight(w.walk);
       acts.run.setEffectiveWeight(w.run);
-      acts.walk.timeScale = Math.max(0.8, Math.min(2.1, speed / 1.6));
-      acts.run.timeScale = Math.max(0.8, Math.min(1.5, speed / 4.8));
+      acts.walk.timeScale = Math.max(0.7, Math.min(1.6, speed / 1.5));
+      acts.run.timeScale = Math.max(0.72, Math.min(1.5, speed / 4.8));
       mixer.update(dt);
       const kp = Math.min(1, dt * 7);
       w.kneel += ((pose.kneel ? 1 : 0) - w.kneel) * kp;
@@ -225,12 +209,14 @@ export function createRig(key, o = {}) {
         rot(C.neck, 0.25 * w.hunch);
         rot(C.tilt, 0.2 * w.hunch);
       }
-      inner.position.y = -0.5 * w.kneel;
       if (pose.roll >= 0) {
-        inner.rotation.x = pose.roll * Math.PI * 2;
-        inner.position.y = -0.35;
+        const th = pose.roll * Math.PI * 2;
+        const py = 0.95;
+        inner.rotation.x = th;
+        inner.position.set(0, py * (1 - Math.cos(th)), -py * Math.sin(th));
       } else {
         inner.rotation.x = 0;
+        inner.position.y = -0.5 * w.kneel;
       }
     },
   };

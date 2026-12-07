@@ -398,7 +398,7 @@ export class Guard extends Enemy {
     this.path = path;
     this.wp = 1;
     this.radius = 0.45;
-    this.rig = createRig('soldier', { coat: 0x30353a, visor: new THREE.Color(3, 0.15, 0.1) });
+    this.rig = createRig('soldier', { tint: 0xc8ccd2, visor: new THREE.Color(3, 0.15, 0.1) });
     this.visorMat = this.rig.visorMat;
     const I = this.rig.info;
     this.lanternMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.4) });
@@ -522,38 +522,51 @@ export class Npc {
     this.pos = new THREE.Vector3(x, 0, z);
     this.yaw = o.yaw ?? 0;
     this.name = o.name || '';
-    this.rig = createRig(o.model || 'xbot', { coat: o.coat ?? 0x4a3b32, skin: o.skin ?? 0xd9a98a });
+    this.rig = createRig(o.model || 'xbot', { tint: o.tint ?? 0x8a6f5a });
     const I = this.rig.info;
+    const HB = this.rig.boxes.head;
+    const hc = HB.getCenter(new THREE.Vector3());
+    const hs = HB.getSize(new THREE.Vector3());
+    const hy = (v) => v - I.Head.y;
+    const hz = (v) => v - I.Head.z;
     if (o.hardhat) {
       const mat = new THREE.MeshStandardMaterial({ color: o.hardhat, roughness: 0.5 });
+      const r = Math.max(hs.x, hs.z) / 2 + 0.022;
+      const y0 = hc.y + (HB.max.y - hc.y) * 0.3;
       const hat = new THREE.Group();
-      hat.add(new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat));
-      hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.012, 14), mat));
-      const peak = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.07), mat);
-      peak.position.set(0, 0, 0.13);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat);
+      dome.position.set(0, hy(y0), hz(hc.z));
+      hat.add(dome);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 0.012, 16), mat);
+      brim.position.set(0, hy(y0), hz(hc.z));
+      hat.add(brim);
+      const peak = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.08), mat);
+      peak.position.set(0, hy(y0), hz(hc.z) + r + 0.02);
       hat.add(peak);
-      this.rig.attach('Head', hat, [I.Head.x, I.Head.y + 0.13, I.Head.z]);
+      this.rig.attach('Head', hat, [I.Head.x, I.Head.y, I.Head.z]);
     }
     if (o.bun) {
       const mat = new THREE.MeshStandardMaterial({ color: o.hair ?? 0x8d8d90, roughness: 0.9 });
       const hair = new THREE.Group();
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.106, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), mat);
-      cap.rotation.x = -0.35;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), mat);
+      cap.scale.set(hs.x / 2 + 0.01, HB.max.y - hc.y + 0.012, hs.z / 2 + 0.01);
+      cap.rotation.x = -0.3;
+      cap.position.set(0, hy(hc.y), hz(hc.z) - 0.004);
       hair.add(cap);
       const bun = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat);
-      bun.position.set(0, 0.03, -0.105);
+      bun.position.set(0, hy(HB.max.y) - 0.03, hz(HB.min.z) - 0.02);
       hair.add(bun);
-      this.rig.attach('Head', hair, [I.Head.x, I.Head.y + 0.1, I.Head.z - 0.005]);
+      this.rig.attach('Head', hair, [I.Head.x, I.Head.y, I.Head.z]);
     }
     if (o.glasses) {
       const mat = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.4 });
       const gl = new THREE.Group();
       for (const s of [-1, 1]) {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.004, 6, 14), mat);
-        ring.position.set(s * 0.036, 0, 0);
+        ring.position.set(s * 0.036, hy(hc.y + 0.012), hz(HB.max.z) + 0.006);
         gl.add(ring);
       }
-      this.rig.attach('Head', gl, [I.Head.x, I.Head.y + 0.1, I.Head.z + 0.092]);
+      this.rig.attach('Head', gl, [I.Head.x, I.Head.y, I.Head.z]);
     }
     this.root = this.rig.root;
     this.root.position.copy(this.pos);

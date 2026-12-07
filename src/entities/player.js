@@ -37,31 +37,41 @@ export class Player {
   }
 
   build() {
-    const rig = (this.rig = createRig('xbot', { coat: 0x1c2b36, skin: 0xd9a98a }));
+    const rig = (this.rig = createRig('xbot', { tint: 0x4f6f80 }));
     const I = rig.info;
+    const HB = rig.boxes.head;
+    const TB = rig.boxes.torso;
+    const NB = rig.boxes.neck;
+    const hc = HB.getCenter(new THREE.Vector3());
+    const hs = HB.getSize(new THREE.Vector3());
+    const tc = TB.getCenter(new THREE.Vector3());
+    const nc = NB.getCenter(new THREE.Vector3());
+    const nr = Math.max(NB.max.x - NB.min.x, NB.max.z - NB.min.z) / 2;
     const dark = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.4, metalness: 0.5 });
     const red = new THREE.MeshStandardMaterial({ color: 0xc62a1e, roughness: 0.6, emissive: 0xc62a1e, emissiveIntensity: 0.35 });
     const packMat = new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.5, metalness: 0.5 });
     this.dialMat = new THREE.MeshBasicMaterial({ color: 0x59f3ff });
 
     const phones = new THREE.Group();
+    const cupY = hc.y - 0.005;
+    const rx = hs.x / 2 + 0.014;
     for (const s of [-1, 1]) {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.034, 12).rotateZ(Math.PI / 2), dark);
-      cup.position.set(s * 0.1, 0.085, 0);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.034, 12).rotateZ(Math.PI / 2), dark);
+      cup.position.set(s * rx, cupY - I.Head.y, hc.z - I.Head.z);
       phones.add(cup);
     }
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.012, 6, 16, Math.PI), dark);
-    band.position.set(0, 0.09, 0);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(rx, 0.012, 6, 18, Math.PI), dark);
+    band.scale.y = (HB.max.y + 0.012 - cupY) / rx;
+    band.position.set(0, cupY - I.Head.y, hc.z - I.Head.z);
     phones.add(band);
     rig.attach('Head', phones, [I.Head.x, I.Head.y, I.Head.z]);
 
     const scarf = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.036, 8, 16).rotateX(Math.PI / 2), red);
-    scarf.add(ring);
+    scarf.add(new THREE.Mesh(new THREE.TorusGeometry(nr + 0.028, 0.036, 8, 16).rotateX(Math.PI / 2), red));
     const tail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.025), red);
-    tail.position.set(0.05, -0.19, -0.085);
+    tail.position.set(0.05, -0.19, -(nr + 0.05));
     scarf.add(tail);
-    rig.attach('Neck', scarf, [I.Neck.x, I.Neck.y + 0.02, I.Neck.z]);
+    rig.attach('Neck', scarf, [nc.x, I.Neck.y + 0.012, nc.z]);
 
     const pack = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.38, 0.15), packMat);
@@ -80,7 +90,7 @@ export class Player {
     const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), this.dialMat);
     antTip.position.set(0.11, 1.06, 0);
     pack.add(antTip);
-    rig.attach('Spine2', pack, [I.Spine2.x, I.Spine2.y - 0.04, I.Spine2.z - 0.17]);
+    rig.attach('Spine2', pack, [tc.x, tc.y - 0.05, TB.min.z - 0.072]);
 
     const dev = new THREE.Group();
     dev.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.08), packMat));

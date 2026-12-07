@@ -20,7 +20,7 @@ export class Story {
   setup() {
     const g = this.g;
     const P = g.city.points;
-    g.addNpc(new Npc(g, P.marta.x, P.marta.z, { coat: 0x4a3b32, skin: 0xd6b09a, hair: 0x8d8d90, pants: 0x20242a, accent: 0x7a4a2a, glasses: true, bun: true, long: true, name: 'МАРТА', yaw: 0 }));
+    g.addNpc(new Npc(g, P.marta.x, P.marta.z, { tint: 0x8a6f5a, glasses: true, bun: true, name: 'МАРТА', yaw: 0 }));
     g.addInteract({ pos: P.marta, r: 2.6, label: 'Поговорить — Марта', enabled: () => !this.flags.martaDone, on: () => this.talkMarta() });
     g.addInteract({ pos: P.stationDoor, r: 2.4, label: 'Начать эфир', enabled: () => this.flags.martaDone && !this.flags.broadcast, on: () => {
       this.flags.broadcast = true;
@@ -198,7 +198,7 @@ export class Story {
     g.ui.timer('');
     g.quest('СКЛАД', 'Вытащи людей из огня', P.worker1);
     g.ui.hint('Огонь жжёт. ГОЛОС возвращает память тем, кто забыл себя.', 6000);
-    this.grisha = g.addNpc(new Npc(g, P.worker1.x, P.worker1.z, { coat: 0xb86a1e, skin: 0xd9a98a, hardhat: 0xd9a520, name: 'ГРИША', yaw: -Math.PI / 2, kneel: true }));
+    this.grisha = g.addNpc(new Npc(g, P.worker1.x, P.worker1.z, { tint: 0xd98a2b, hardhat: 0xd9a520, name: 'ГРИША', yaw: -Math.PI / 2, kneel: true }));
     this.lenya = g.spawnEnemy(new Forgotten(g, P.worker2.x, P.worker2.z, { name: 'ЛЁНЯ', line: 'Лёня. Я Лёня. Там был Михалыч... Почему я не помню его лица?', passive: true, tag: 'lenya' }));
     g.addInteract({ pos: P.worker1, r: 2.6, label: 'Поднять балку — Гриша', enabled: () => !this.flags.grishaFreed, on: () => this.freeGrisha() });
     if (this.flags.late) {
