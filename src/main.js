@@ -102,6 +102,7 @@ class Game {
     this.mirror = false;
     this.silence = false;
     this.saved = null;
+    this.fromWhite = false;
     this.fxDamage = 0;
     this.fxStatic = 0;
     this.fxGlitch = 0;
@@ -266,6 +267,18 @@ class Game {
     this.cam.yaw = n === 0 ? -Math.PI / 2 : 0;
     this.cam.pitch = 0.42;
     this.locked = true;
+    this.fxDamage = 0;
+    this.fxStatic = 0;
+    this.fxGlitch = 0;
+    if (this.fromWhite) {
+      FX.white.value = 1;
+      this.tween((v) => {
+        FX.white.value = v;
+      }, 1, 0, 1.8);
+    } else {
+      FX.white.value = 0;
+    }
+    this.fromWhite = false;
     this.sky.fog.density = [0.0085, 0.0095, 0.011, 0.0125, 0.0115][n] || 0.0095;
     FX.aurora.value = [0.25, 0.3, 0, 0.8, 1][n] || 0.3;
     FX.tint.value.set(...([[1, 1, 1], [1, 1, 1], [1, 1, 1], [0.92, 0.98, 1.08], [1.08, 0.95, 0.92]][n] || [1, 1, 1]));
@@ -402,6 +415,7 @@ class Game {
   nextNight() {
     this.ui.show('end', false);
     this.state = 'play';
+    this.fromWhite = true;
     this.beginNight(this.night + 1);
   }
 
