@@ -848,6 +848,16 @@ class Game {
 
   frame(now) {
     requestAnimationFrame((n) => this.frame(n));
+    if (this.crashed) return;
+    try {
+      this.step(now);
+    } catch (e) {
+      this.crashed = true;
+      showError(e && e.stack ? e.stack : String(e));
+    }
+  }
+
+  step(now) {
     let dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this._fpsT = (this._fpsT || 0) + (now - this._lastReal || 0);

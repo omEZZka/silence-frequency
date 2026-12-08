@@ -104,7 +104,7 @@
   .stats { display: grid; grid-template-columns: auto auto; gap: 0.3em 2em; text-align: left; font-size: 1.05em; }
   .stats b { color: var(--am); font-weight: 400; text-align: right; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #000; z-index: 9; font-size: 5vmin; letter-spacing: 0.2em; text-align: center; padding: 2em; }
-  #err { position: fixed; left: 0; right: 0; bottom: 0; padding: 0.6em 1em; background: #400; color: #fff; font: 12px monospace; white-space: pre-wrap; z-index: 20; }
+  #err { position: fixed; left: 0; right: 0; bottom: 0; max-height: 45vh; overflow: auto; padding: 0.6em 1em; background: rgba(70,0,0,0.92); color: #fff; font: 11px monospace; white-space: pre-wrap; z-index: 20; pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -176,7 +176,14 @@
 <script>
   window.addEventListener('error', function (e) {
     var d = document.getElementById('err') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'err' }));
-    d.textContent = 'ERR: ' + (e.message || e.error) + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno;
+    var txt = e.error && e.error.stack ? e.error.stack : (e.message || String(e.error)) + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno;
+    if (d.textContent.indexOf(txt) < 0) d.textContent += (d.textContent ? '\n' : '') + 'ERR: ' + txt;
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var d = document.getElementById('err') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'err' }));
+    var r = e.reason;
+    var txt = r && r.stack ? r.stack : String(r);
+    if (d.textContent.indexOf(txt) < 0) d.textContent += (d.textContent ? '\n' : '') + 'REJ: ' + txt;
   });
 </script>
 <script src="models.js"></script>

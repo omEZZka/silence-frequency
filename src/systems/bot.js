@@ -22,6 +22,12 @@ export class Bot {
     const p = g.player;
     const inp = g.input;
     this.t += dt;
+    this.frames = (this.frames || 0) + 1;
+    if (g.flags.includes('maptest')) {
+      if (this.frames % 900 === 0) g.openMap();
+      if (this.frames % 900 === 20) g.closeMap();
+    }
+    if (g.flags.includes('ridetest') && this.frames === 500) g.ride(g.city.tram.stops[2]);
     const obj = g.ui.e['q-obj'].textContent;
     if (obj !== this.obj) {
       this.obj = obj;
@@ -54,6 +60,24 @@ export class Bot {
     if (g.locked) return;
     inp.held.mid = false;
     p.energy = p.maxEnergy;
+    if (g.flags.includes('sidetest')) {
+      const P = g.city.points;
+      const st = g.story;
+      let side = null;
+      if (g.night === 1 && st.f.broadcast && !st.f.ferry) side = P.ferry;
+      else if (g.night === 1 && st.f.broadcast && !st.f.dogCalled) side = P.dog;
+      else if (g.night === 2 && st.ant !== undefined && st.ant < 3) side = P.antennas.find((q, i) => !st.f['ant' + i]);
+      if (side) {
+        this.tp(side.x + 1, side.z + 1);
+        if (g.currentInteract && !g.currentInteract.label.startsWith('Трамвай')) {
+          const it = g.currentInteract;
+          g.currentInteract = null;
+          this.log('side interact:', it.label);
+          it.on();
+        }
+        return;
+      }
+    }
     const m0 = g.markers.find((x) => !x.optional);
     const j = g.city.jammers.find((x) => x.active && (x.pos.distanceTo(p.pos) < 45 || (m0 && x.pos.distanceTo(m0.pos) < 45)));
     if (j) {
@@ -114,6 +138,12 @@ export class Bot {
     if (m) {
       if (this.obj.startsWith('Выйди')) this.tp(22.5, 56);
       else this.tp(m.pos.x + 0.8, m.pos.z + 0.8);
+      this.idleT = 0;
+      return;
+    }
+    const boss = g.enemies.find((e) => e.kind === 'boss' && e.alive);
+    if (boss) {
+      this.tp(boss.pos.x + 4, boss.pos.z + 2);
       this.idleT = 0;
       return;
     }

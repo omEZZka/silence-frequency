@@ -102,7 +102,7 @@ export class Story {
     });
     this.tapes = s.tapes || 0;
     (s.radios || []).forEach((a, i) => {
-      if (this.city.radios[i]) this.city.radios[i].active = !!a;
+      if (this.g.city.radios[i]) this.g.city.radios[i].active = !!a;
     });
     this.g.stats.anchors = this.items.filter((i) => i.type === 'anchor' && i.taken).length + (this.cassette ? 1 : 0);
   }
