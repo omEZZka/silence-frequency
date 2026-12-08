@@ -463,7 +463,6 @@ export class Guard extends Enemy {
     const g = this.g;
     const p = g.player;
     const d = this.dist(p.pos);
-    g.dynamicInteract = null;
     if (this.state === 'ko') {
       this.rig.update(dt, 0, { kneel: true });
       return;
@@ -477,7 +476,7 @@ export class Guard extends Enemy {
         this.state = 'patrol';
         this.cone.visible = true;
       } else if (d < 2.2) {
-        g.dynamicInteract = { pos: this.pos, r: 2.4, label: 'Вырубить сторожа', on: () => this.ko() };
+        g.dynamicInteracts.push({ pos: this.pos, r: 2.4, label: 'Вырубить сторожа', on: () => this.ko() });
       }
     } else {
       let seen = false;
@@ -507,7 +506,7 @@ export class Guard extends Enemy {
         if (this.moveToward(t.x, t.z, 1.5, dt) < 0.4) this.wp = (this.wp + 1) % this.path.length;
         this.speedNow = 1.5;
         if (this.susp < 0.3 && d < 1.9 && dot < -0.2) {
-          g.dynamicInteract = { pos: this.pos, r: 2.2, label: 'Оглушить со спины', on: () => this.ko() };
+          g.dynamicInteracts.push({ pos: this.pos, r: 2.2, label: 'Оглушить со спины', on: () => this.ko() });
         }
       }
     }

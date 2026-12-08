@@ -106,7 +106,7 @@ class Game {
     this.fxDamage = 0;
     this.fxStatic = 0;
     this.fxGlitch = 0;
-    this.dynamicInteract = null;
+    this.dynamicInteracts = [];
     this.currentInteract = null;
     this.tapInteract = false;
     this.checkpoint = null;
@@ -347,7 +347,7 @@ class Game {
     this.breakables = [];
     this.markers = [];
     this.waiters = [];
-    this.dynamicInteract = null;
+    this.dynamicInteracts = [];
     this.currentInteract = null;
     this.setMirror(false);
     this.setSilence(false);
@@ -733,7 +733,8 @@ class Game {
       }
     };
     for (const it of this.interactables) consider(it);
-    if (this.dynamicInteract) consider(this.dynamicInteract);
+    for (const it of this.dynamicInteracts) consider(it);
+    this.dynamicInteracts = [];
     this.currentInteract = best && !this.locked && !p.dead ? best : null;
     this.ui.prompt(this.currentInteract ? best.label : null);
     if (best && !this.locked && (this.input.pressed.interact || this.tapInteract)) {

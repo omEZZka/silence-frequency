@@ -788,7 +788,7 @@ export function buildCity(scene, sky) {
         }
       }
     }
-    for (const [x, z] of [[-30, -6.9], [30, -6.9], [-52, 6.9], [52, 6.9], [0, -6.9], [0, 6.9], [-75, -6.9], [75, 6.9]]) {
+    for (const [x, z] of [[-30, -6.9], [30, -6.9], [-60, 6.9], [60, 6.9], [15, 6.9], [-15, -6.9], [-75, 6.9], [75, -6.9]]) {
       B.wood.push(box(1.8, 0.07, 0.45, x, 0.42, z), box(1.8, 0.4, 0.06, x, 0.6, z + (z > 0 ? 0.22 : -0.22)));
       B.steel.push(box(0.07, 0.42, 0.4, x - 0.8, 0, z), box(0.07, 0.42, 0.4, x + 0.8, 0, z));
       colliders.push(aabb(x, z, 1.9, 0.5, 0.9));
@@ -841,7 +841,7 @@ export function buildCity(scene, sky) {
       }
     }
   }
-  treeSpots.push([-18, -55], [-32, -55], [45, -52.6], [-45, 52.6], [88, -52.6], [-88, 52.6]);
+  treeSpots.push([-18, -55], [-32, -55]);
   {
     const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 2.6, 6);
     trunkGeo.translate(0, 1.3, 0);
@@ -981,17 +981,17 @@ export function buildCity(scene, sky) {
     niiTerminal: new THREE.Vector3(0, 0, -148.6),
     lighthouseDoor: new THREE.Vector3(-60, 0, 192.6),
     lighthouseArena: new THREE.Vector3(-60, 0, 172),
-    tonya: new THREE.Vector3(41, 0, -7.5),
-    ignat: new THREE.Vector3(-49, 0, 40),
+    tonya: new THREE.Vector3(37.9, 0, -8.6),
+    ignat: new THREE.Vector3(-51.6, 0, 38.6),
     elena: new THREE.Vector3(-67.5, 0, -22.5),
     stationYard: new THREE.Vector3(-25, 0, -52),
     busStop: new THREE.Vector3(-89.5, 0, 0.6),
     busDriver: new THREE.Vector3(-88, 0, -0.9),
     ferry: new THREE.Vector3(52, 0, 108),
-    dog: new THREE.Vector3(-58, 0, 41),
+    dog: new THREE.Vector3(-56, 0, 38.2),
     antennas: ANT.map(([x, z]) => new THREE.Vector3(x, 0, z)),
     pier: new THREE.Vector3(-60, 0, 160),
-    niiPathA: [new THREE.Vector3(-14, 0, -136), new THREE.Vector3(14, 0, -136), new THREE.Vector3(14, 0, -160), new THREE.Vector3(-14, 0, -160)],
+    niiPathA: [new THREE.Vector3(-14, 0, -136), new THREE.Vector3(14, 0, -136), new THREE.Vector3(14, 0, -152.5), new THREE.Vector3(-14, 0, -152.5)],
     niiPathB: [new THREE.Vector3(-8, 0, -142), new THREE.Vector3(-8, 0, -156), new THREE.Vector3(8, 0, -156), new THREE.Vector3(8, 0, -142)],
   };
 
