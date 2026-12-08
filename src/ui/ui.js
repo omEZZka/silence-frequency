@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
-const IDS = ['hud', 'menu', 'pause', 'end', 'q-title', 'q-obj', 'q-timer', 'b-hp', 'b-en', 'noise', 'freq', 'prompt', 'toast', 'hint', 'markers', 'boss', 'dialogue', 'd-who', 'd-wave', 'd-text', 'd-choices', 'd-next', 'onair', 'caption', 'end-title', 'end-text', 'end-stats', 'stick', 'q-night', 'anchors'];
+const IDS = ['hud', 'menu', 'pause', 'end', 'q-title', 'q-obj', 'q-timer', 'b-hp', 'b-en', 'noise', 'freq', 'prompt', 'toast', 'hint', 'markers', 'boss', 'dialogue', 'd-who', 'd-wave', 'd-text', 'd-choices', 'd-next', 'onair', 'caption', 'end-title', 'end-text', 'end-stats', 'stick', 'q-night', 'anchors', 'map', 'map-c', 'map-side'];
 
 export class UI {
   constructor() {
@@ -182,6 +182,95 @@ export class UI {
       rb.classList.remove('hidden');
     }
     this.show('end', true);
+  }
+
+  drawMap(g) {
+    const cv = this.e['map-c'];
+    const c = cv.getContext('2d');
+    const W = cv.width;
+    const H = cv.height;
+    const X = (x) => ((x + 110) / 220) * W;
+    const Z = (z) => ((z + 185) / 395) * H;
+    const sx = W / 220;
+    const sz = H / 395;
+    c.fillStyle = '#0b1319';
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = '#0c2233';
+    c.fillRect(0, Z(112), W, H - Z(112));
+    c.fillStyle = '#18222a';
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) c.fillRect(X(-84 + i * 45), Z(-84 + j * 45), 33 * sx, 33 * sz);
+    }
+    c.fillStyle = '#222d36';
+    c.fillRect(X(-6), Z(-128), 12 * sx, 31 * sz);
+    c.fillRect(X(-64.5), Z(112), 9 * sx, 88 * sz);
+    c.strokeStyle = '#3b4a55';
+    c.lineWidth = 1.5;
+    c.strokeRect(X(-28), Z(-172), 56 * sx, 44 * sz);
+    for (const v of g.city.voidDiscs) {
+      if (!v.mesh.visible) continue;
+      c.fillStyle = 'rgba(255,255,255,0.85)';
+      c.beginPath();
+      c.arc(X(v.x), Z(v.z), 21 * sx, 0, 7);
+      c.fill();
+    }
+    if (!g.city.tram.off) {
+      c.strokeStyle = '#59f3ff';
+      c.setLineDash([4, 4]);
+      c.beginPath();
+      c.moveTo(X(-84), Z(0));
+      c.lineTo(X(84), Z(0));
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = '#59f3ff';
+      for (const st of g.city.tram.stops) c.fillRect(X(st.pos.x) - 2, Z(st.pos.z) - 2, 4, 4);
+    }
+    c.font = '10px sans-serif';
+    c.textAlign = 'center';
+    const poi = [
+      ['СТАНЦИЯ', -25, -64, '#59f3ff'],
+      ['СКЛАД № 4', 22.5, 67.5, '#ffb347'],
+      ['ПОРТ', 20, 104, '#ffb347'],
+      ['НИИ «ЗЕРКАЛО»', 0, -150, '#ff3b4f'],
+      ['МАЯК', -60, 196, '#ffffff'],
+      ['АВТОВОКЗАЛ', -90, -3, '#ffb347'],
+    ];
+    for (const [name, x, z, col] of poi) {
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(X(x), Z(z), 3, 0, 7);
+      c.fill();
+      c.fillText(name, X(x), Z(z) - 6);
+    }
+    for (const m of g.markers) {
+      c.fillStyle = m.optional ? '#59f3ff' : '#ffb347';
+      c.save();
+      c.translate(X(m.pos.x), Z(m.pos.z));
+      c.rotate(Math.PI / 4);
+      c.fillRect(-3.5, -3.5, 7, 7);
+      c.restore();
+      if (m.label) c.fillText(m.label, X(m.pos.x), Z(m.pos.z) + 14);
+    }
+    const p = g.player;
+    c.save();
+    c.translate(X(p.pos.x), Z(p.pos.z));
+    c.rotate(Math.PI - p.yaw);
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    c.moveTo(0, -7);
+    c.lineTo(5, 6);
+    c.lineTo(0, 3);
+    c.lineTo(-5, 6);
+    c.closePath();
+    c.fill();
+    c.restore();
+    const side = this.e['map-side'];
+    const title = this.e['q-title'].textContent;
+    const obj = this.e['q-obj'].textContent;
+    side.innerHTML =
+      `<h3>${this.e['q-night'].textContent}</h3><p>${title}: ${obj}</p>` +
+      (g.side.length ? '<h3>ПОБОЧНЫЕ</h3>' + g.side.map((q) => `<p class="${q.done ? 'done' : ''}">${q.title}</p>`).join('') : '') +
+      `<h3>НАЙДЕНО</h3><p>Кассеты: ${g.story.tapes} / 8</p><p>Якоря памяти: ${g.stats.anchors} / 5</p><p>Доверие города: ${g.stats.trust}%</p>`;
   }
 
   dialogue(lines) {

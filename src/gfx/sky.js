@@ -32,6 +32,7 @@ export class Sky {
         uTime: FX.time,
         uMoonDir: { value: this.moonDir },
         uFlash: FX.flash,
+        uAurora: FX.aurora,
         uFogColor: { value: scene.fog.color },
       },
       vertexShader: /* glsl */ `
@@ -43,7 +44,7 @@ export class Sky {
       fragmentShader: /* glsl */ `
         precision highp float;
         varying vec3 vDir;
-        uniform float uTime, uFlash;
+        uniform float uTime, uFlash, uAurora;
         uniform vec3 uMoonDir, uFogColor;
         ${NOISE}
         void main() {
@@ -74,6 +75,14 @@ export class Sky {
           col += moon * (1.0 - cover * 0.85);
           col = mix(col, cloudCol, cover * 0.9);
           col += uFlash * vec3(0.35, 0.42, 0.55) * (0.25 + cover * 0.8);
+          if (uAurora > 0.01 && h > 0.04) {
+            vec2 ap = d.xz / (h + 0.35);
+            float band = fbm(vec2(ap.x * 1.3 + uTime * 0.02, ap.y * 0.35));
+            float ribbon = smoothstep(0.48, 0.6, band) * smoothstep(0.74, 0.6, band);
+            float ray = 0.55 + 0.45 * vnoise(vec2(ap.x * 14.0, uTime * 0.3));
+            float au = ribbon * ray * smoothstep(0.04, 0.3, h) * (1.0 - smoothstep(0.6, 0.95, h));
+            col += vec3(0.07, 0.5, 0.3) * au * uAurora * 0.55;
+          }
           col = mix(col, uFogColor, smoothstep(0.07, -0.03, h));
           gl_FragColor = vec4(col, 1.0);
         }`,

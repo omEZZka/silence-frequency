@@ -1,12 +1,22 @@
 import * as THREE from 'three';
 import { FX } from '../gfx/renderer.js';
-import { Forgotten, StaticBlob, Howl, Guard, Npc, JammerBoss, Double } from '../entities/enemies.js';
+import { Forgotten, StaticBlob, Howl, Guard, Npc, JammerBoss, Double, Whisper, Dog } from '../entities/enemies.js';
 
 const C = { marta: '#ffb347', sasha: '#e8f4f8', zero: '#ff3b4f', dan: '#59f3ff', worker: '#9fd6a8', tonya: '#c9a0ff', ignat: '#9fb8d6' };
 const L = (who, text, color, choices) => ({ who, text, color, choices });
 const BOSS = new THREE.Vector3(22.5, 0, 46);
 const NIGHT = ['', 'ШУМ', 'ПОМЕХИ', 'ОТРАЖЕНИЯ', 'ТИШИНА', 'ПОСЛЕДНИЙ ЭФИР'];
 const T = (x, z) => new THREE.Vector3(x, 0, z);
+const TAPES = [
+  [0, -88, '1994. Первый эфир «Зеркала». Ведущий: «Сегодня мы говорим с городом. И город отвечает». Запись обрывается шумом.'],
+  [88, 2, '1994. «Они не исчезают. Они просто перестают быть в эфире. И никто не помнит, что они были».'],
+  [-86, 88, '1996. «Я остаюсь. Кто-то должен остаться. Иначе они забудут друг друга». Подпись: В.'],
+  [60, 100, '2019. Даниил: «Мне двенадцать. Я слышу второй голос. Он говорит, что я должен остаться».'],
+  [-22.5, 22.5, '2019. Даниил: «Саша уезжает. Я не хочу, чтобы она слышала. Я записал кассету на случай, если она вернётся».'],
+  [67.5, -22.5, 'Марта: «Я помню только, что он был. Каждую ночь я ставлю пластинку и жду, что он позвонит».'],
+  [0, -140, '2024. «Абонент 0 — это запись. Это Саша из 2031-го. Она не справилась и оставила себе сообщение».'],
+  [-60, 160, '2031. «Если ты это слышишь — значит, я не успела. Не повторяй мою ночь. Третья частота — 7 и 3».'],
+];
 
 export class Story {
   constructor(g) {
@@ -18,8 +28,10 @@ export class Story {
     this.fireCd = 0;
     this.boss = null;
     this.cassette = false;
-    this.anchors = [];
+    this.items = [];
+    this.tapes = 0;
     this.elena = null;
+    this.dog = null;
   }
 
   persistent() {
@@ -27,18 +39,41 @@ export class Story {
     for (const r of g.city.radios) {
       g.addInteract({ pos: r.pos, r: 2.4, label: 'Включить приёмник', enabled: () => !r.active, on: () => this.activateRadio(r) });
     }
-    for (const [name, x, z] of [['Семейное фото', 38, 108], ['Игрушка', -22.5, 22.5], ['Кольцо', -51.8, -6.8]]) {
-      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 1.0), transparent: true, opacity: 0, depthWrite: false }));
+    const addItem = (type, name, x, z, text) => {
+      const mesh =
+        type === 'anchor'
+          ? new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 1.0), transparent: true, opacity: 0, depthWrite: false }))
+          : new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.2, 2.6), transparent: true, opacity: 0, depthWrite: false }));
       mesh.position.set(x, 0.9, z);
       mesh.visible = false;
       g.gfx.scene.add(mesh);
-      const a = { pos: new THREE.Vector3(x, 0, z), name, mesh, taken: false, reveal: 0 };
-      this.anchors.push(a);
-      g.addInteract({ pos: a.pos, r: 2.2, label: 'Взять — ' + name, enabled: () => !a.taken && a.reveal > 0.2, on: () => {
-        a.taken = true;
-        a.mesh.visible = false;
-        g.audio.checkpoint();
-        g.ui.toast('Якорь памяти: ' + name);
+      const it = { type, name, pos: new THREE.Vector3(x, 0, z), mesh, taken: false, reveal: 0, text };
+      this.items.push(it);
+      g.addInteract({ pos: it.pos, r: 2.2, label: type === 'anchor' ? 'Взять — ' + name : 'Взять кассету', enabled: () => !it.taken && it.reveal > 0.2, on: () => {
+        it.taken = true;
+        it.mesh.visible = false;
+        if (type === 'anchor') {
+          g.audio.checkpoint();
+          g.ui.toast('Якорь памяти: ' + name);
+        } else {
+          this.tapes++;
+          g.stats.trust = Math.min(100, g.stats.trust + 2);
+          g.audio.tape();
+          g.ui.say(`КАССЕТА ${this.tapes}/8`, text);
+          g.ui.toast('Кассета ' + this.tapes + '/8');
+        }
+      } });
+    };
+    addItem('anchor', 'Семейное фото', 38, 108);
+    addItem('anchor', 'Игрушка', -22.5, 22.5);
+    addItem('anchor', 'Кольцо', -51.8, -6.8);
+    for (const [x, z, text] of TAPES) addItem('tape', 'Кассета', x, z, text);
+    const stops = g.city.tram.stops;
+    for (const st of stops) {
+      g.addInteract({ pos: st.pos, r: 3, label: 'Трамвай — ' + st.name, enabled: () => !g.city.tram.off && g.night < 5 && !g.locked, on: () => {
+        g.dialogue([L('ТРАМВАЙ', 'Куда едем?', C.sys, stops.map((x) => x.name))]).then((k) => {
+          if (k >= 0 && k < stops.length) g.ride(stops[k]);
+        });
       } });
     }
     g.addInteract({ pos: g.city.points.lighthouseGate, r: 3, label: 'Ворота маяка', enabled: () => this.night === 1 && !this.f.gateSeen, on: () => {
@@ -55,20 +90,21 @@ export class Story {
 
   restore(s) {
     this.cassette = !!s.cassette;
-    if (!this.anchors.length) {
+    if (!this.items.length) {
       this.pending = s;
       return;
     }
-    (s.anchors || []).forEach((t, i) => {
-      if (this.anchors[i]) {
-        this.anchors[i].taken = !!t;
-        this.anchors[i].mesh.visible = false;
+    (s.items || []).forEach((t, i) => {
+      if (this.items[i]) {
+        this.items[i].taken = !!t;
+        this.items[i].mesh.visible = false;
       }
     });
+    this.tapes = s.tapes || 0;
     (s.radios || []).forEach((a, i) => {
       if (this.city.radios[i]) this.city.radios[i].active = !!a;
     });
-    this.g.stats.anchors = (s.anchors || []).filter(Boolean).length + (this.cassette ? 1 : 0);
+    this.g.stats.anchors = this.items.filter((i) => i.type === 'anchor' && i.taken).length + (this.cassette ? 1 : 0);
   }
 
   begin(n) {
@@ -79,7 +115,7 @@ export class Story {
     this.timer = -1;
     this.boss = null;
     this.elena = null;
-    g.ui.setNight(`НОЧЬ ${n} · ${NIGHT[n]}`);
+    g.ui.setNight(n === 0 ? 'ПРОЛОГ · 31 АВГУСТА' : `НОЧЬ ${n} · ${NIGHT[n]}`);
     g.ui.anchors(g.stats.anchors, 5);
     this.persistent();
     if (this.pending) {
@@ -87,12 +123,14 @@ export class Story {
       this.pending = null;
     }
     for (const j of g.city.jammers) g.breakables.push({ pos: j.pos, r: 6.5, onLow: () => this.hitJammer(j) });
+    if (n === 1) this.side1();
+    if (n === 2) this.side2();
     const door = g.city.warehouseDoor;
     if (n === 1) g.breakables.push({ pos: new THREE.Vector3(door.mesh.position.x, 0, door.mesh.position.z), r: 6, onLow: () => this.breakDoor() });
   }
 
   run() {
-    const fn = [null, this.night1, this.night2, this.night3, this.night4, this.night5][this.night];
+    const fn = [this.night0, this.night1, this.night2, this.night3, this.night4, this.night5][this.night];
     return fn.call(this);
   }
 
@@ -187,6 +225,103 @@ export class Story {
     this.g.ui.hideBoss();
   }
 
+  // ================= пролог =================
+  async night0() {
+    const g = this.g;
+    const P = g.city.points;
+    this.npc(P.busDriver, { tint: 0x3a4250, name: 'ВОДИТЕЛЬ', yaw: Math.PI / 2 });
+    this.talk(P.busDriver, 3, 'Поговорить — водитель', () => !this.f.driver, () => {
+      g.locked = true;
+      g.dialogue([
+        L('ВОДИТЕЛЬ', 'Поморск?.. Не помню такого города. Я тридцать лет сюда езжу.', C.worker),
+        L('САША', 'Радиостанция. 104 и 7. Меня зовут Саша.', C.sasha),
+        L('ВОДИТЕЛЬ', 'Не ходи ночью по улицам. Тут бывает... тихо. Слишком тихо.', C.worker),
+      ]).then(() => {
+        this.f.driver = true;
+        g.locked = false;
+      });
+    });
+    this.npc(P.marta, { tint: 0x8a6f5a, glasses: true, bun: true, name: 'МАРТА', yaw: 0 });
+    this.talk(P.marta, 2.6, 'Поговорить — Марта', () => this.f.driver && !this.f.marta0, () => {
+      g.locked = true;
+      g.dialogue([
+        L('МАРТА', 'Приехала. Значит, не передумала. Завтра в полночь — первый эфир.', C.marta),
+        L('САША', 'Не передумала.', C.sasha),
+        L('МАРТА', 'Отдыхай. И не смотри на белые пятна по дороге — от них потом голова болит.', C.marta),
+      ]).then(() => {
+        this.f.marta0 = true;
+        g.locked = false;
+      });
+    });
+    g.spawnEnemy(new Forgotten(g, -45, -20, { name: 'ЗАБЫТЫЙ', line: 'Кто здесь?.. Я шёл домой. Тут был дом.' }));
+    g.spawnEnemy(new StaticBlob(g, 10, 30));
+    g.spawnEnemy(new StaticBlob(g, 14, 34));
+    g.ui.hint('Левый стик — движение · правая часть экрана — камера · КАРТА — сверху справа', 9000);
+    await g.wait(1.2);
+    await g.caption('ПОМОРСК', '31 августа · 23:40');
+    g.locked = false;
+    g.quest('ПРИЕЗД', 'Поговори с водителем автобуса', P.busDriver);
+    await g.until(() => this.f.driver);
+    g.quest('ПРИЕЗД', 'Иди к радиостанции — на северо-западе', P.marta);
+    await g.until(() => this.f.marta0);
+    await g.until(() => !g.locked);
+    await this.endNight(0, 'Завтра в полночь — первый эфир.');
+  }
+
+  side1() {
+    const g = this.g;
+    const P = g.city.points;
+    g.addSide('Ночной паром');
+    this.npc(P.ferry, { tint: 0x34506a, name: 'ПАРОМЩИК', yaw: Math.PI });
+    this.talk(P.ferry, 3, 'Поговорить — паромщик', () => !this.f.ferry, () => {
+      g.locked = true;
+      g.dialogue([
+        L('ПАРОМЩИК', 'Последний рейс... Я не помню, куда мы плыли. Тридцать лет на этой пристани.', C.worker),
+        L('САША', 'Вспомни. Как тебя зовут?', C.sasha, ['Степан. Тебя зовут Степан.', 'Город не помнит тебя. А я помню.']),
+        L('ПАРОМЩИК', 'Степан... Да. Я Степан. Спасибо. Если пойдёшь к маяку — не смотри в свет.', C.worker),
+      ]).then(() => {
+        this.f.ferry = true;
+        g.locked = false;
+        g.doneSide('Ночной паром');
+        g.stats.trust = Math.min(100, g.stats.trust + 8);
+        g.ui.toast('Побочное: Ночной паром');
+      });
+    });
+    g.addSide('Собака Марты');
+    this.dog = g.addDog(new Dog(g, P.dog.x, P.dog.z));
+    this.talk(P.dog, 3, 'Позвать собаку', () => !this.f.dogCalled, () => {
+      this.f.dogCalled = true;
+      g.locked = true;
+      g.dialogue([L('САША', 'Пальма! Ты же Пальма. Иди к Марте, она на станции.', C.sasha)]).then(() => {
+        g.locked = false;
+        this.dog.walkTo(-45, 45, 6);
+        this.dog.path = [T(-45, -45), T(-25, -53)];
+      });
+    });
+  }
+
+  side2() {
+    const g = this.g;
+    const P = g.city.points;
+    g.addSide('Антенны Тони');
+    this.ant = 0;
+    P.antennas.forEach((pos, i) => {
+      this.talk(pos, 3, 'Включить антенну', () => !this.f['ant' + i], () => {
+        this.f['ant' + i] = true;
+        this.ant++;
+        this.wave(pos.x, pos.z, 2, 9);
+        g.audio.checkpoint();
+        g.ui.toast(`Антенна ${this.ant}/3`);
+        if (this.ant === 3) {
+          g.doneSide('Антенны Тони');
+          g.stats.trust = Math.min(100, g.stats.trust + 10);
+          g.player.beamRange = 17;
+          g.ui.say('ТОНЯ · РАЦИЯ', 'Три антенны! Теперь твой ГОЛОС дотянется дальше.');
+        }
+      });
+    });
+  }
+
   // ================= ночь 1 =================
   async night1() {
     const g = this.g;
@@ -216,6 +351,7 @@ export class Story {
     await g.until(() => this.f.broadcast);
     await g.until(() => !g.locked);
     this.startWarehouse();
+    this.side1();
     await g.until(() => g.city.warehouseDoor.broken);
     await this.warehouse();
     g.quest('КАССЕТА', 'Вернись на станцию — архив за главным зданием', P.archiveDoor);
@@ -387,6 +523,7 @@ export class Story {
     this.talk(P.tonya, 2.8, 'Поговорить — Тоня', () => !this.f.tonya, () => this.talkTonya());
     g.quest('ВТОРАЯ ЧАСТОТА', 'Найди Тоню у киоска «24 часа»', P.tonya);
     this.spawn2();
+    this.side2();
     await g.until(() => this.f.tonya);
     g.quest('ВТОРАЯ ЧАСТОТА', 'Удержи киоск, пока Тоня ловит частоту', P.tonya);
     this.timer = 50;
@@ -505,6 +642,8 @@ export class Story {
     g.spawnEnemy(new Forgotten(g, -30, 20, { name: 'ЗАБЫТАЯ', line: 'Не ходи по ту сторону. Там я.' }));
     g.spawnEnemy(new StaticBlob(g, 30, 20));
     g.spawnEnemy(new StaticBlob(g, -10, 60));
+    g.spawnEnemy(new Whisper(g, -20, 30));
+    g.spawnEnemy(new Whisper(g, 30, 60));
     await g.until(() => this.f.tonya3);
     g.quest('ЗЕРКАЛЬНЫЙ ГОРОД', 'Иди в белое пятно на северо-востоке', P.voidCenter);
     this.talk(P.voidCenter, 4, 'Настроить вторую частоту', () => !this.f.mirror, () => this.enterMirror());
@@ -558,6 +697,7 @@ export class Story {
         g.spawnEnemy(new Forgotten(g, x, z, { name: n, line, speed: 1.35 }));
       }
       for (const [x, z] of [[20, -20], [-20, 0], [10, 50], [-30, 80], [50, 60]]) g.spawnEnemy(new StaticBlob(g, x, z, { aggro: 40, hp: 140 }));
+      g.spawnEnemy(new Whisper(g, 0, 40));
     });
   }
 
@@ -595,6 +735,9 @@ export class Story {
     g.spawnEnemy(new StaticBlob(g, -30, 50, { aggro: 30 }));
     g.spawnEnemy(new StaticBlob(g, 40, -10, { aggro: 30 }));
     g.spawnEnemy(new Guard(g, P.guardPath));
+    g.spawnEnemy(new Whisper(g, 20, 10));
+    g.spawnEnemy(new Whisper(g, -30, 60));
+    g.spawnEnemy(new Whisper(g, 40, -40));
     await g.until(() => this.f.ignat);
     g.quest('ГОРОД БЕЗ ЗВУКА', 'Верни память Елене — Забытая у дома на северо-западе', P.elena);
     g.ui.hint('В тишине Забытые видны только вблизи или под ГОЛОСОМ.', 8000);
@@ -604,7 +747,7 @@ export class Story {
       L('ИГНАТ · РАЦИЯ', 'Код лаборатории НИИ: 1994. Там протокол отключения. Иди.', C.ignat),
     ]);
     g.quest('ЯКОРЯ ПАМЯТИ', 'Собери якоря под ГОЛОСОМ или иди в лабораторию НИИ', P.niiTerminal);
-    for (const a of this.anchors) if (!a.taken) g.addMarker({ pos: a.pos, label: a.name, optional: true });
+    for (const a of this.items) if (a.type === 'anchor' && !a.taken) g.addMarker({ pos: a.pos, label: a.name, optional: true });
     g.ui.hint('Якоря видны только под ГОЛОСОМ. Собери все пять — и город вспомнит брата.', 9000);
     this.talk(P.niiTerminal, 2.6, 'Ввести код 1994', () => !this.f.lab, () => this.lab());
     await g.until(() => this.f.lab);
@@ -665,6 +808,7 @@ export class Story {
       const a = Math.random() * 6.28;
       g.spawnEnemy(new Forgotten(g, P.stationYard.x + Math.cos(a) * 18, P.stationYard.z + Math.sin(a) * 18, { speed: 1.25 }));
       if (w >= 2) g.spawnEnemy(new Guard(g, [T(-10, -46), T(-40, -46), T(-40, -56), T(-10, -56)]));
+      g.spawnEnemy(new Whisper(g, P.stationYard.x + 14, P.stationYard.z + 14));
       g.ui.boss('ПАМЯТЬ ГОРОДА', (w + 1) / total);
       await g.wait(22);
     }
@@ -699,10 +843,12 @@ export class Story {
     }
     const choices = ['Я останусь в эфире. Вместо него.', 'Я выключу передатчик. Город уедет, но будет жив.'];
     if (g.stats.anchors >= 5 && g.stats.trust >= 40) choices.push('Даня! Его зовут Даниил! Город, вспомни его!');
+    const hasThird = this.tapes >= 8;
+    if (hasThird) choices.push('7 и 3. Третья частота. Я знаю, кто всё начал.');
     lines.push(L('АБОНЕНТ 0', 'Кто-то должен остаться. Кто?', C.zero, choices));
     g.dialogue(lines).then((k) => {
       g.ui.show('onair', false);
-      g.finish(k === 0 ? 'sacrifice' : k === 1 ? 'truth' : 'memory');
+      g.finish(hasThird && k === choices.length - 1 ? 'third' : k === 0 ? 'sacrifice' : k === 1 ? 'truth' : 'memory');
     });
   }
 
@@ -732,12 +878,12 @@ export class Story {
         }
       }
     }
-    const n = this.anchors.filter((a) => a.taken).length + (this.cassette ? 1 : 0);
+    const n = this.items.filter((a) => a.type === 'anchor' && a.taken).length + (this.cassette ? 1 : 0);
     if (n !== g.stats.anchors) {
       g.stats.anchors = n;
       g.ui.anchors(n, 5);
     }
-    for (const a of this.anchors) {
+    for (const a of this.items) {
       if (a.taken) continue;
       a.reveal = Math.max(0, a.reveal - dt * 0.7);
       const v = Math.min(1, a.reveal);
@@ -745,6 +891,19 @@ export class Story {
       a.mesh.material.opacity = v;
       a.mesh.rotation.y += dt * 2;
       a.mesh.position.y = 0.9 + Math.sin(FX.time.value * 2) * 0.1;
+    }
+    if (this.dog) {
+      if (this.dog.path && this.dog.path.length && this.dog.alive && !this.dog.target) {
+        const nxt = this.dog.path.shift();
+        this.dog.walkTo(nxt.x, nxt.z, 6);
+      }
+      if (this.f.dogCalled && !this.f.dogDone && !this.dog.alive) {
+        this.f.dogDone = true;
+        g.doneSide('Собака Марты');
+        g.stats.trust = Math.min(100, g.stats.trust + 8);
+        g.ui.say('МАРТА · РАЦИЯ', 'Пальма!.. Саша, спасибо. Она всё, что у меня осталось от прошлой жизни.');
+        g.ui.toast('Побочное: Собака Марты');
+      }
     }
     const d = g.city.warehouseDoor;
     if (d.broken && d.mesh.visible) {

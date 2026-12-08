@@ -657,7 +657,7 @@ export function buildCity(scene, sky) {
 
   // ---------- cars ----------
   const carSpots = [
-    [-70, 4.6, true], [-30, -4.6, true], [20, 4.6, true], [62, -4.6, true], [30, 49.6, true],
+    [-80, 4.6, true], [-30, -4.6, true], [12, 4.6, true], [62, -4.6, true], [30, 49.6, true],
     [-4.6, -62, false], [4.6, -20, false], [-49.6, 20, false], [49.6, -30, false], [85.4, 30, false],
     [-85.4, -30, false], [-60, 40.4, true], [-20, 85.4, true], [70, 94.6, true], [4.6, 62, false],
   ];
@@ -723,6 +723,146 @@ export function buildCity(scene, sky) {
   const jammer = makeJammer(-20, -77);
   makeJammer(-12, -144);
   makeJammer(12, -144);
+
+  // ---------- street furniture, trees, tram, bus ----------
+  const tram = { x: -60, dir: 1, wait: 0, last: -999, group: null, off: false, stops: [] };
+  const ANT = [[7.2, -52.2], [52.2, 7.2], [-52.2, 51.8]];
+  const amberPts = [];
+  const search = [];
+  {
+    for (const dz of [-0.72, 0.72]) B.steel.push(box(176, 0.03, 0.08, 0, 0, dz));
+    for (let x = -88; x <= 88; x += 22) {
+      B.steel.push(cyl(0.06, 0.08, 5.2, x, 0, -5.7, 6));
+      B.steel.push(box(0.06, 0.06, 5.7, x, 5.1, -2.85));
+    }
+    B.steel.push(box(176, 0.03, 0.03, 0, 5.05, 0));
+    const names = ['Вокзал', 'Кино', '24 часа', 'Порт'];
+    [-67.5, -22.5, 22.5, 67.5].forEach((x, i) => {
+      const z = 5.2;
+      B.dark.push(box(4, 0.12, 1.7, x, 2.3, z + 0.4));
+      B.steel.push(box(0.08, 2.3, 0.08, x - 1.9, 0, z + 1.15), box(0.08, 2.3, 0.08, x + 1.9, 0, z + 1.15));
+      B.glass.push(box(3.8, 1.6, 0.05, x, 0.5, z + 1.2));
+      B.wood.push(box(2.6, 0.08, 0.4, x, 0.45, z + 0.95));
+      colliders.push(aabb(x, z + 1.2, 4, 0.3, 2.4));
+      addSign('ТРАМВАЙ', '#59f3ff', x, 2.85, z - 0.5, 'n', 2.6);
+      tram.stops.push({ pos: new THREE.Vector3(x, 0, z - 1.2), name: names[i] });
+    });
+    for (const [x, z] of ANT) {
+      B.steel.push(cyl(0.04, 0.06, 4.6, x, 0, z, 5));
+      B.steel.push(box(1.4, 0.04, 0.04, x, 4.2, z), box(0.04, 0.04, 1.4, x, 3.7, z));
+      colliders.push(aabb(x, z, 0.25, 0.25, 4.6));
+      blinkers.push({ x, y: 4.75, z, big: false, group: 1 });
+    }
+    const tg = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x7a1c16, roughness: 0.5, metalness: 0.3 });
+    const winMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.3, 0.8) });
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(11, 2.4, 2.3), bodyMat);
+    b1.position.y = 1.75;
+    b1.castShadow = true;
+    tg.add(b1);
+    const w1 = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.9, 2.34), winMat);
+    w1.position.y = 2.1;
+    tg.add(w1);
+    const rf = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.2, 2.4), mats.dark);
+    rf.position.y = 3.05;
+    tg.add(rf);
+    const pt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), mats.steel);
+    pt.position.y = 4.1;
+    tg.add(pt);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.6, 2.6) }));
+    hd.position.set(5.6, 1.1, 0);
+    tg.add(hd);
+    tg.position.set(tram.x, 0, 0);
+    scene.add(tg);
+    tram.group = tg;
+
+    for (const xi of LINES) {
+      for (const zi of LINES) {
+        for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const x = xi + sx * 6.35;
+          const z = zi + sz * 6.35;
+          B.steel.push(cyl(0.06, 0.08, 3.4, x, 0, z, 6));
+          B.dark.push(box(0.3, 0.7, 0.3, x, 3.3, z));
+          amberPts.push([x, 3.65, z]);
+          colliders.push(aabb(x, z, 0.3, 0.3, 3.4));
+        }
+      }
+    }
+    for (const [x, z] of [[-30, -6.9], [30, -6.9], [-52, 6.9], [52, 6.9], [0, -6.9], [0, 6.9], [-75, -6.9], [75, 6.9]]) {
+      B.wood.push(box(1.8, 0.07, 0.45, x, 0.42, z), box(1.8, 0.4, 0.06, x, 0.6, z + (z > 0 ? 0.22 : -0.22)));
+      B.steel.push(box(0.07, 0.42, 0.4, x - 0.8, 0, z), box(0.07, 0.42, 0.4, x + 0.8, 0, z));
+      colliders.push(aabb(x, z, 1.9, 0.5, 0.9));
+      B.dark.push(cyl(0.2, 0.17, 0.7, x + 1.6, 0, z, 8));
+      colliders.push(aabb(x + 1.6, z, 0.45, 0.45, 0.7));
+    }
+    B.car[1].push(box(10, 2.6, 2.5, -92, 0.45, -3.2));
+    B.glass.push(box(9.2, 0.9, 2.54, -92, 1.7, -3.2));
+    B.dark.push(box(10.2, 0.4, 2.6, -92, 0.2, -3.2));
+    for (const wx of [-3.4, 3.4]) {
+      for (const wz of [-1.2, 1.2]) {
+        const g = new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10);
+        g.rotateX(Math.PI / 2);
+        g.translate(-92 + wx, 0.45, -3.2 + wz);
+        B.dark.push(g);
+      }
+    }
+    colliders.push(aabb(-92, -3.2, 10.2, 2.6, 3));
+    addSign('АВТОВОКЗАЛ', '#ffb347', -94.5, 3.4, 4.2, 'e', 5);
+    B.dark.push(box(0.12, 3.2, 0.12, -94.5, 0, 5.5), box(0.12, 3.2, 0.12, -94.5, 0, 2.9));
+    colliders.push(aabb(-94.5, 4.2, 0.3, 2.8, 3.2));
+    for (const [x, z] of [[-45, 107], [60, 107]]) {
+      B.steel.push(cyl(0.12, 0.18, 7, x, 0, z, 6));
+      const bg = new THREE.ConeGeometry(7, 170, 20, 1, true);
+      bg.translate(0, -85, 0);
+      bg.rotateZ(Math.PI / 2);
+      const beam = new THREE.Mesh(bg, M.makeConeMaterial(0xcfe0ff, 0.35));
+      beam.rotation.z = 0.5;
+      beam.visible = false;
+      const pivot = new THREE.Group();
+      pivot.position.set(x, 7.2, z);
+      pivot.add(beam);
+      scene.add(pivot);
+      search.push({ pivot, beam });
+    }
+  }
+
+  const treeSpots = [];
+  for (let x = -90; x <= 90; x += 9) {
+    if (Math.abs(x + 60) > 7 && ![-30, 20, 70].some((c) => Math.abs(x - c) < 6)) treeSpots.push([x, 97.5]);
+  }
+  for (const xi of LINES) {
+    for (const zi of LINES) {
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const x = xi + sx * 7.0;
+        const z = zi + sz * 7.0;
+        if (radios.some((r) => Math.hypot(r.pos.x - x, r.pos.z - z) < 3.5)) continue;
+        if (ANT.some(([ax, az]) => Math.hypot(ax - x, az - z) < 2.6)) continue;
+        treeSpots.push([x, z]);
+      }
+    }
+  }
+  treeSpots.push([-18, -55], [-32, -55], [45, -52.6], [-45, 52.6], [88, -52.6], [-88, 52.6]);
+  {
+    const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 2.6, 6);
+    trunkGeo.translate(0, 1.3, 0);
+    const leafGeo = new THREE.IcosahedronGeometry(1.5, 1);
+    leafGeo.translate(0, 3.4, 0);
+    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.9 }), treeSpots.length);
+    const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0x16301c, roughness: 0.9, flatShading: true }), treeSpots.length);
+    const tm = new THREE.Matrix4();
+    treeSpots.forEach(([x, z], i) => {
+      const sc = 0.8 + R() * 0.6;
+      tm.makeScale(sc, sc * (0.9 + R() * 0.4), sc);
+      tm.setPosition(x, 0, z);
+      trunks.setMatrixAt(i, tm);
+      leaves.setMatrixAt(i, tm);
+      colliders.push(aabb(x, z, 0.4, 0.4, 3));
+    });
+    leaves.castShadow = true;
+    trunks.frustumCulled = false;
+    leaves.frustumCulled = false;
+    scene.add(trunks, leaves);
+  }
 
   // ---------- flush merged meshes ----------
   const flush = (bucket, material, cast = true, receive = true) => {
@@ -810,6 +950,14 @@ export function buildCity(scene, sky) {
   // ---------- blinkers ----------
   const blinkMats = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.1, 0.08) }));
   const blinkGeo = new THREE.SphereGeometry(0.2, 8, 6);
+  const amberMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.2) });
+  const amber = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), amberMat, amberPts.length);
+  amberPts.forEach(([x, y, z], i) => {
+    m4.makeTranslation(x, y, z);
+    amber.setMatrixAt(i, m4);
+  });
+  amber.frustumCulled = false;
+  scene.add(amber);
   for (const b of blinkers) {
     const m = new THREE.Mesh(blinkGeo, blinkMats[b.group]);
     m.position.set(b.x, b.y, b.z);
@@ -837,6 +985,12 @@ export function buildCity(scene, sky) {
     ignat: new THREE.Vector3(-49, 0, 40),
     elena: new THREE.Vector3(-67.5, 0, -22.5),
     stationYard: new THREE.Vector3(-25, 0, -52),
+    busStop: new THREE.Vector3(-89.5, 0, 0.6),
+    busDriver: new THREE.Vector3(-88, 0, -0.9),
+    ferry: new THREE.Vector3(52, 0, 108),
+    dog: new THREE.Vector3(-58, 0, 41),
+    antennas: ANT.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    pier: new THREE.Vector3(-60, 0, 160),
     niiPathA: [new THREE.Vector3(-14, 0, -136), new THREE.Vector3(14, 0, -136), new THREE.Vector3(14, 0, -160), new THREE.Vector3(-14, 0, -160)],
     niiPathB: [new THREE.Vector3(-8, 0, -142), new THREE.Vector3(-8, 0, -156), new THREE.Vector3(8, 0, -156), new THREE.Vector3(8, 0, -142)],
   };
@@ -912,6 +1066,35 @@ export function buildCity(scene, sky) {
       pl.intensity = pl.userData.base * pl.userData.fade * on;
     }
     if (buildCity.lighthouse) buildCity.lighthouse.rotation.y = t * 0.45;
+    search.forEach((sr, i) => {
+      sr.pivot.rotation.y = t * (0.22 + i * 0.07) + i * 2;
+    });
+    const aOn = (t * 0.8) % 1 < 0.5;
+    amberMat.color.setRGB(aOn ? 3 : 0.2, aOn ? 1.6 : 0.1, aOn ? 0.2 : 0.02);
+    if (!tram.off) {
+      if (tram.wait > 0) {
+        tram.wait -= dt;
+      } else {
+        const ahead = tram.x + tram.dir * 7;
+        const blocked = Math.abs(p.z) < 2.4 && Math.abs(p.x - ahead) < 7;
+        if (!blocked) tram.x += tram.dir * 6.5 * dt;
+        for (const st of tram.stops) {
+          if (Math.abs(tram.x - st.pos.x) < 0.35 && Math.abs(tram.last - st.pos.x) > 1) {
+            tram.wait = 5;
+            tram.last = st.pos.x;
+          }
+        }
+        if (tram.x > 84) {
+          tram.dir = -1;
+          tram.wait = 4;
+        } else if (tram.x < -84) {
+          tram.dir = 1;
+          tram.wait = 4;
+        }
+      }
+      tram.group.position.x = tram.x;
+      tram.group.rotation.y = tram.dir > 0 ? 0 : Math.PI;
+    }
     if (buildCity.boat) {
       buildCity.boat.position.y = -0.3 + Math.sin(t * 0.6) * 0.08;
       buildCity.boat.rotation.z = Math.sin(t * 0.45) * 0.015;
@@ -940,6 +1123,9 @@ export function buildCity(scene, sky) {
       e.collider.off = mirror && n >= e.night;
     }
     for (const v of voidDiscs) v.mesh.visible = mirror || n >= v.night;
+    tram.off = n >= 4 || mirror;
+    tram.group.visible = !tram.off;
+    for (const sr of search) sr.beam.visible = n >= 3 && !mirror;
     gates.lighthouse.collider.off = n >= 2;
     gates.lighthouse.mesh.visible = n < 2;
     gates.north.collider.off = n >= 2;
@@ -950,5 +1136,5 @@ export function buildCity(scene, sky) {
     lampsDirty = true;
   }
 
-  return { colliders, lamps, radios, fires, points, erased, voidDiscs, gates, jammers, warehouseDoor, jammer, mats, update, setNight, WH, VP };
+  return { colliders, lamps, radios, fires, points, erased, voidDiscs, gates, jammers, warehouseDoor, jammer, mats, update, setNight, WH, VP, tram, search };
 }

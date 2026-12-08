@@ -29,6 +29,10 @@ const ENDINGS = {
     title: 'ПАМЯТЬ',
     text: 'Двенадцать тысяч человек одновременно называют его имя. «Даниил». Вторая частота вздрагивает и гаснет. Он выходит из маяка — худой, взрослый, живой. Город помнит всё. Эфир молчит: больше никого не нужно держать.',
   },
+  third: {
+    title: 'ТРЕТЬЯ ЧАСТОТА',
+    text: 'Ты называешь частоту, с которой всё началось в 1994-м: 7 и 3. Передатчик отвечает. В эфир возвращается первый ведущий — тот, кто запустил «Зеркало» и сам стал его первой жертвой. Он отключает установку. Город остаётся. Даниил, первый ведущий и ты выходят из эфира живыми.',
+  },
   noise: {
     title: 'БЕЛЫЙ ШУМ',
     text: 'Ты растворила слишком многих. Город не вспомнил ни брата, ни тебя. Белые пятна смыкаются над станцией, и последнее, что звучит в эфире, — ровный белый шум.',
@@ -87,6 +91,8 @@ class Game {
     this.breakables = [];
     this.markers = [];
     this.waiters = [];
+    this.side = [];
+    this.dogs = [];
     this.stats = { saved: 0, erased: 0, statics: 0, radios: 0, anchors: 0, deaths: 0, time: 0, trust: 50 };
     this.state = 'menu';
     this.locked = true;
@@ -120,11 +126,11 @@ class Game {
     this.last = performance.now();
     requestAnimationFrame((n) => this.frame(n));
     this.saved = this.loadSave();
-    if (this.saved) this.ui.menuContinue('ПРОДОЛЖИТЬ · НОЧЬ ' + this.saved.night);
+    if (this.saved) this.ui.menuContinue('ПРОДОЛЖИТЬ · ' + (this.saved.night === 0 ? 'ПРОЛОГ' : 'НОЧЬ ' + this.saved.night));
     if (this.flags.includes('autostart')) {
       this.god = this.flags.includes('god');
       const m = this.flags.match(/night(\d)/);
-      this.start(m ? +m[1] : 1);
+      this.start(m ? +m[1] : 0);
     }
   }
 
@@ -170,9 +176,14 @@ class Game {
       } catch (e) {
         /* ignore */
       }
-      this.start(1);
+      this.start(0);
     });
     $('btn-continue').addEventListener('click', () => this.start(this.saved.night, this.saved));
+    $('btn-map').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.openMap();
+    });
+    $('btn-map-close').addEventListener('click', () => this.closeMap());
     $('btn-pause').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.togglePause();
@@ -214,7 +225,8 @@ class Game {
         JSON.stringify({
           night: this.night,
           stats: this.stats,
-          anchors: this.story.anchors.map((a) => a.taken),
+          items: this.story.items.map((a) => a.taken),
+          tapes: this.story.tapes,
           cassette: this.story.cassette,
           radios: this.city.radios.map((r) => r.active),
         })
@@ -243,17 +255,21 @@ class Game {
     this.night = n;
     this.city.setNight(n, false);
     const p = this.player;
-    p.pos.copy(this.city.points.spawn);
-    p.yaw = Math.PI;
+    p.pos.copy(n === 0 ? this.city.points.busStop : this.city.points.spawn);
+    p.yaw = n === 0 ? Math.PI / 2 : Math.PI;
     p.vel.set(0, 0, 0);
     p.hp = p.maxHp;
     p.energy = p.maxEnergy;
     p.dead = false;
     p.invuln = 0;
     p.stopBeam();
-    this.cam.yaw = 0;
+    this.cam.yaw = n === 0 ? -Math.PI / 2 : 0;
     this.cam.pitch = 0.42;
     this.locked = true;
+    this.sky.fog.density = [0.0085, 0.0095, 0.011, 0.0125, 0.0115][n] || 0.0095;
+    FX.aurora.value = [0.25, 0.3, 0, 0.8, 1][n] || 0.3;
+    FX.tint.value.set(...([[1, 1, 1], [1, 1, 1], [1, 1, 1], [0.92, 0.98, 1.08], [1.08, 0.95, 0.92]][n] || [1, 1, 1]));
+    this.fx.rainMat.uniforms.uOpacity.value = [0.3, 0.32, 0.36, 0.22, 0.42][n] || 0.32;
     FX.fade.value = 1;
     this.tween((v) => {
       FX.fade.value = v;
@@ -263,9 +279,55 @@ class Game {
     this.story.run().catch((e) => showError(e.stack || e));
   }
 
+  addSide(title) {
+    if (!this.side.some((q) => q.title === title)) this.side.push({ title, done: false });
+  }
+
+  doneSide(title) {
+    const q = this.side.find((x) => x.title === title);
+    if (q) q.done = true;
+  }
+
+  addDog(d) {
+    this.dogs.push(d);
+    return d;
+  }
+
+  openMap() {
+    if (this.state !== 'play') return;
+    this.state = 'map';
+    this.audio.beam(false);
+    this.ui.drawMap(this);
+    this.ui.show('map', true);
+  }
+
+  closeMap() {
+    if (this.state !== 'map') return;
+    this.ui.show('map', false);
+    this.state = 'play';
+    this.last = performance.now();
+  }
+
+  async ride(stop) {
+    this.locked = true;
+    await this.tween((v) => {
+      FX.fade.value = v;
+    }, 0, 1, 0.6);
+    this.player.pos.copy(stop.pos);
+    this.player.vel.set(0, 0, 0);
+    this.ui.caption('ТРАМВАЙ', 'едем: ' + stop.name, 1600);
+    await this.tween((v) => {
+      FX.fade.value = v;
+    }, 1, 0, 0.8);
+    this.locked = false;
+  }
+
   clearWorld() {
     for (const e of this.enemies) if (e.root) this.gfx.scene.remove(e.root);
     for (const n of this.npcs) if (n.root) this.gfx.scene.remove(n.root);
+    for (const d of this.dogs) if (d.root) this.gfx.scene.remove(d.root);
+    this.dogs = [];
+    this.side = [];
     this.enemies = [];
     this.npcs = [];
     this.interactables = [];
@@ -334,7 +396,7 @@ class Game {
     this.state = 'nightend';
     this.locked = true;
     this.audio.beam(false);
-    this.ui.end(`НОЧЬ ${n} ОКОНЧЕНА`, text, this.statsRows(), n < 5 ? 'СЛЕДУЮЩАЯ НОЧЬ' : null, () => this.nextNight());
+    this.ui.end(n === 0 ? 'ПРОЛОГ ОКОНЧЕН' : `НОЧЬ ${n} ОКОНЧЕНА`, text, this.statsRows(), n < 5 ? 'СЛЕДУЮЩАЯ НОЧЬ' : null, () => this.nextNight());
   }
 
   nextNight() {
@@ -525,14 +587,14 @@ class Game {
       const dx = e.pos.x - p.pos.x;
       const dz = e.pos.z - p.pos.z;
       const d = Math.hypot(dx, dz);
-      if (d > 12) continue;
+      if (d > (p.beamRange || 13)) continue;
       if (d < 2.5 || (dx * fx + dz * fz) / d > 0.78) e.beam(dt);
     }
-    for (const a of this.story.anchors) {
+    for (const a of this.story.items) {
       if (!a.taken && Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < 15) a.reveal = 1.5;
     }
     for (let i = 0; i < 2; i++) {
-      const t = Math.random() * 12;
+      const t = Math.random() * (p.beamRange || 13);
       const s = (Math.random() - 0.5) * t * 0.35;
       this.fx.spawn(o.x + fx * t - fz * s, 1.2 + (Math.random() - 0.5) * t * 0.25, o.z + fz * t + fx * s, fx * 5, 0, fz * 5, 0.35, 0.95, 1.0, 0.16, 0.35);
     }
@@ -764,6 +826,7 @@ class Game {
     this.player.update(dt);
     for (const e of this.enemies) e.update(dt);
     for (const n of this.npcs) n.update(dt);
+    for (const d of this.dogs) d.update(dt);
     if (this.silence) {
       const pl = this.player;
       for (const e of this.enemies) {
@@ -797,7 +860,7 @@ class Game {
       const inf = this.gfx.renderer.info;
       this.dbg('STAT', ['state=' + this.state + ' fps=' + fps + ' calls=' + inf.render.calls + ' tris=' + inf.render.triangles + ' q=' + this.gfx.q + ' pos=' + this.player.pos.x.toFixed(1) + ',' + this.player.pos.z.toFixed(1) + ' enemies=' + this.enemies.length]);
     }
-    this.gfx.paused = this.state === 'pause';
+    this.gfx.paused = this.state === 'pause' || this.state === 'map';
     if (this.state === 'play') {
       for (let i = 0; i < this.fast; i++) this.update(dt);
     } else if (this.state === 'menu' || this.state === 'end' || this.state === 'nightend') {

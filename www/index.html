@@ -23,6 +23,13 @@
   #q-timer { margin-top: 0.3em; font-size: 1.3em; color: var(--am); font-variant-numeric: tabular-nums; }
   #btn-pause { position: absolute; right: 1em; top: 1em; width: 2.6em; height: 2.6em; background: var(--bg); border: 1px solid rgba(255,255,255,0.18); font-size: 1em; }
 
+  #btn-map { position: absolute; right: 4.4em; top: 1em; height: 2.6em; padding: 0 0.9em; background: var(--bg); border: 1px solid rgba(255,255,255,0.18); font-size: 0.85em; letter-spacing: 0.2em; }
+  .mapwrap { display: flex; gap: 1.6em; align-items: flex-start; height: 66vh; }
+  #map-c { height: 100%; width: auto; border: 1px solid rgba(255,255,255,0.2); background: #0a1218; }
+  #map-side { text-align: left; min-width: 14em; max-width: 22em; font-size: 0.85em; line-height: 1.5; }
+  #map-side h3 { margin: 0 0 0.3em; font-size: 0.9em; letter-spacing: 0.25em; color: var(--cy); font-weight: 400; }
+  #map-side .done { opacity: 0.45; text-decoration: line-through; }
+  #map-side p { margin: 0 0 0.8em; }
   #bars { position: absolute; left: 50%; bottom: 1.1em; transform: translateX(-50%); width: 26em; }
   .bar { position: relative; height: 0.9em; margin-top: 0.35em; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.16); }
   .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left; transition: transform 0.12s linear; }
@@ -106,6 +113,7 @@
   <div id="hud" class="hidden">
     <div id="quest"><div id="q-night"></div><div id="q-title"></div><div id="q-obj"></div><div id="q-timer"></div></div>
     <button id="btn-pause">❚❚</button>
+    <button id="btn-map">КАРТА</button>
     <div id="boss" class="hidden"><span></span><div><i></i></div></div>
     <div id="hint" class="hidden"></div>
     <div id="markers"></div>
@@ -154,6 +162,14 @@
     <div class="stats" id="end-stats"></div>
     <button class="big hidden" id="btn-next">ДАЛЬШЕ</button>
     <button class="big" id="btn-restart">СЫГРАТЬ ЗАНОВО</button>
+  </div>
+  <div id="map" class="screen hidden">
+    <h2>КАРТА</h2>
+    <div class="mapwrap">
+      <canvas id="map-c" width="400" height="720"></canvas>
+      <div id="map-side"></div>
+    </div>
+    <button class="big" id="btn-map-close">ЗАКРЫТЬ</button>
   </div>
   <div id="rotate">ПОВЕРНИТЕ УСТРОЙСТВО ГОРИЗОНТАЛЬНО</div>
 </div>

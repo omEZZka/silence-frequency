@@ -791,6 +791,153 @@ export class Double extends Enemy {
   }
 }
 
+export class Whisper extends Enemy {
+  constructor(game, x, z) {
+    super(game, x, z);
+    this.kind = 'whisper';
+    this.mat = new THREE.MeshBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, wireframe: true });
+    this.body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), this.mat);
+    this.body.position.y = 1.2;
+    this.body.visible = false;
+    this.root = new THREE.Group();
+    this.root.add(this.body);
+    this.root.position.copy(this.pos);
+    game.gfx.scene.add(this.root);
+    this.hp = 2;
+    this.revealT = 0;
+    this.stunT = 0;
+    this.cd = 0;
+    this.rippleT = 0;
+    this.radius = 0.6;
+    this.centerY = 1.2;
+    this.targetable = false;
+  }
+
+  reset() {
+    this.pos.copy(this.home);
+    this.revealT = 0;
+    this.stunT = 0;
+  }
+
+  onLow(pl) {
+    this.revealT = 4.5;
+    this.stunT = 2.5;
+    this.knock(4, pl.pos);
+    this.g.audio.staticBurst(0.4, 0.3);
+  }
+
+  onHigh() {
+    this.hp -= 1;
+    this.revealT = Math.max(this.revealT, 2);
+    this.g.audio.hit();
+    if (this.hp <= 0) this.die();
+  }
+
+  die() {
+    this.g.fx.burst({ x: this.pos.x, y: 1.2, z: this.pos.z }, 30, 0xdfe8ff, 6, 0.4, 0.6);
+    this.g.audio.dissolve();
+    this.g.stats.statics++;
+    this.remove();
+  }
+
+  update(dt) {
+    const g = this.g;
+    const p = g.player;
+    const d = this.dist(p.pos);
+    this.revealT -= dt;
+    this.stunT -= dt;
+    this.cd -= dt;
+    this.targetable = this.revealT > 0;
+    this.body.visible = this.revealT > 0;
+    this.mat.opacity = Math.min(0.75, this.revealT * 0.6);
+    this.body.rotation.y += dt * 3;
+    if (this.stunT <= 0 && !p.dead) {
+      const sp = d < p.noise + 5 ? 3.3 : 1.1;
+      this.moveToward(p.pos.x, p.pos.z, sp, dt);
+      this.faceTo(p.pos.x, p.pos.z, dt, 4);
+    }
+    this.rippleT -= dt;
+    if (this.rippleT <= 0 && d < 32) {
+      this.rippleT = 1.2;
+      g.fx.ring(this.pos, 1.5, 0.9, 0xbfd8ff, 0.08, 0.1);
+    }
+    if (d < 2.2 && this.cd <= 0 && !p.dead) {
+      if (p.hurt(8, this.pos)) {
+        p.energy = Math.max(0, p.energy - 15);
+        g.fxStatic = 0.7;
+        g.audio.staticBurst(0.5, 0.3);
+      }
+      this.cd = 1.6;
+    }
+    this.root.position.copy(this.pos);
+  }
+}
+
+export class Dog {
+  constructor(game, x, z) {
+    this.g = game;
+    this.pos = new THREE.Vector3(x, 0, z);
+    this.yaw = Math.random() * 6.28;
+    this.alive = true;
+    this.target = null;
+    this.speed = 0;
+    const g = new THREE.Group();
+    const fur = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.9 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.3, 0.7), fur);
+    body.position.y = 0.42;
+    g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.3), fur);
+    head.position.set(0, 0.62, 0.45);
+    g.add(head);
+    for (const sx of [-0.09, 0.09]) {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.05), fur);
+      ear.position.set(sx, 0.78, 0.4);
+      g.add(ear);
+    }
+    this.tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.3), fur);
+    this.tail.position.set(0, 0.55, -0.45);
+    this.tail.rotation.x = 0.6;
+    g.add(this.tail);
+    for (const [lx, lz] of [[-0.1, 0.25], [0.1, 0.25], [-0.1, -0.25], [0.1, -0.25]]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), fur);
+      leg.position.set(lx, 0.15, lz);
+      g.add(leg);
+    }
+    g.traverse((m) => {
+      if (m.isMesh) m.castShadow = true;
+    });
+    this.root = g;
+    g.position.copy(this.pos);
+    g.rotation.y = this.yaw;
+    game.gfx.scene.add(g);
+  }
+
+  walkTo(x, z, speed = 5) {
+    this.target = new THREE.Vector3(x, 0, z);
+    this.speed = speed;
+  }
+
+  update(dt) {
+    if (!this.alive) return;
+    if (this.target) {
+      const dx = this.target.x - this.pos.x;
+      const dz = this.target.z - this.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1.5) {
+        this.alive = false;
+        return;
+      }
+      const s = Math.min(this.speed * dt, d);
+      this.pos.x += (dx / d) * s;
+      this.pos.z += (dz / d) * s;
+      this.yaw = Math.atan2(dx, dz);
+    }
+    this.tail.rotation.y = Math.sin(performance.now() * 0.012) * 0.6;
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+  }
+}
+
 export class Npc {
   constructor(game, x, z, o = {}) {
     this.g = game;

@@ -289,7 +289,7 @@ export class Player {
     if (!want && this.beaming) this.stopBeam();
     if (this.beaming) {
       this.energy = Math.max(0, this.energy - 8 * dt);
-      const t = g.nearestForgotten(this.pos, 13);
+      const t = g.nearestForgotten(this.pos, this.beamRange || 13);
       if (t) this.yaw += angleDiff(Math.atan2(t.pos.x - this.pos.x, t.pos.z - this.pos.z), this.yaw) * Math.min(1, dt * 12);
       g.applyMid(dt, this);
     }

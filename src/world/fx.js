@@ -45,6 +45,7 @@ export class Fx {
     this.initBolts();
     this.initBeam();
     this.initBeacons();
+    this.initRipples();
     this.setScale();
   }
 
@@ -162,11 +163,13 @@ export class Fx {
         uBox: { value: new THREE.Vector3(44, 26, 44) },
         uVel: { value: new THREE.Vector3(2.5, -24, 1.2) },
         uLen: { value: 0.95 },
+        uOpacity: { value: 0.32 },
       },
       vertexShader: /* glsl */ `
         attribute float aEnd;
         uniform float uTime, uLen;
         uniform vec3 uCam, uBox, uVel;
+        uniform float uOpacity;
         varying float vA;
         void main() {
           vec3 p = position * uBox + uVel * uTime;
@@ -179,7 +182,7 @@ export class Fx {
       fragmentShader: /* glsl */ `
         precision highp float;
         varying float vA;
-        void main() { gl_FragColor = vec4(vec3(0.5, 0.62, 0.8) * vA * 0.32, 1.0); }`,
+        void main() { gl_FragColor = vec4(vec3(0.5, 0.62, 0.8) * vA * uOpacity, 1.0); }`,
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -400,6 +403,52 @@ export class Fx {
     }
   }
 
+  // ---------- rain ripples ----------
+  initRipples() {
+    const N = 90;
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    const seeds = new Float32Array(N * 4);
+    for (let i = 0; i < N * 4; i++) seeds[i] = Math.random();
+    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
+    this.rippleMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: FX.time, uCam: { value: new THREE.Vector3() }, uBox: { value: 36 } },
+      vertexShader: /* glsl */ `
+        attribute vec4 aSeed;
+        uniform float uTime, uBox;
+        uniform vec3 uCam;
+        varying vec2 vUv;
+        varying float vT;
+        void main() {
+          vUv = uv;
+          float t = fract(uTime * (0.9 + aSeed.x * 0.5) + aSeed.y);
+          vT = t;
+          vec2 p = aSeed.zw * uBox;
+          p = mod(p - uCam.xz + uBox * 0.5, uBox) - uBox * 0.5 + uCam.xz;
+          float s = 0.15 + t * 0.7;
+          vec4 mv = viewMatrix * vec4(p.x + position.x * s, 0.035, p.y + position.z * s, 1.0);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec2 vUv;
+        varying float vT;
+        void main() {
+          float r = length(vUv - 0.5) * 2.0;
+          float ring = smoothstep(0.72, 0.86, r) * smoothstep(1.0, 0.9, r);
+          gl_FragColor = vec4(vec3(0.55, 0.65, 0.8) * ring * (1.0 - vT) * 0.5, 1.0);
+        }`,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.ripples = new THREE.InstancedMesh(geo, this.rippleMat, N);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < N; i++) this.ripples.setMatrixAt(i, m);
+    this.ripples.frustumCulled = false;
+    this.scene.add(this.ripples);
+  }
+
   // ---------- beacons ----------
   initBeacons() {
     this.beacons = [];
@@ -456,6 +505,7 @@ export class Fx {
     ga.aAlpha.needsUpdate = true;
 
     this.rainMat.uniforms.uCam.value.copy(camera.position);
+    this.rippleMat.uniforms.uCam.value.copy(camera.position);
 
     this.fireLights.forEach((l, i) => {
       const f = 0.75 + 0.25 * Math.sin(t * 11 + i * 2) * Math.sin(t * 7.3 + i);

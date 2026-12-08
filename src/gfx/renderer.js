@@ -17,6 +17,8 @@ export const FX = {
   white: { value: 0 },
   mirror: { value: 0 },
   silence: { value: 0 },
+  aurora: { value: 0 },
+  tint: { value: new THREE.Vector3(1, 1, 1) },
 };
 
 export const QUALITY = [
@@ -41,6 +43,7 @@ const FinalShader = {
     uWhite: { value: 0 },
     uMirror: { value: 0 },
     uSilence: { value: 0 },
+    uTint: { value: new THREE.Vector3(1, 1, 1) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -53,6 +56,7 @@ const FinalShader = {
     uniform sampler2D tDiffuse;
     uniform float uTime, uAberr, uGrain, uStatic, uGlitch, uDesat, uDamage, uFade, uVoid, uWhite, uMirror, uSilence;
     uniform vec2 uRes;
+    uniform vec3 uTint;
     varying vec2 vUv;
     float hash(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * .1031);
@@ -86,6 +90,7 @@ const FinalShader = {
       float v = smoothstep(0.98, 0.22, length(c) * 1.08);
       col *= mix(0.3, 1.0, v);
       col = mix(col, vec3(0.55, 0.02, 0.04), uDamage * smoothstep(0.12, 0.7, length(c)));
+      col *= uTint;
       col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * uGrain;
       col *= 1.0 - uFade;
       col = mix(col, vec3(1.0), uWhite);
@@ -178,6 +183,7 @@ export class Gfx {
     u.uWhite.value = FX.white.value;
     u.uMirror.value = FX.mirror.value;
     u.uSilence.value = FX.silence.value;
+    u.uTint.value.copy(FX.tint.value);
     this.renderer.info.reset();
     this.composer.render(dt);
     this._adapt();

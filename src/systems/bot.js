@@ -61,7 +61,7 @@ export class Bot {
       inp.pressed.low = true;
       return;
     }
-    if (g.currentInteract) {
+    if (g.currentInteract && !g.currentInteract.label.startsWith('Трамвай')) {
       const it = g.currentInteract;
       g.currentInteract = null;
       this.log('interact:', it.label);
@@ -71,7 +71,7 @@ export class Bot {
     let threat = null;
     let td = 1e9;
     for (const e of g.enemies) {
-      if (!e.targetable || (e.kind !== 'static' && e.kind !== 'boss')) continue;
+      if (!e.targetable || (e.kind !== 'static' && e.kind !== 'boss' && e.kind !== 'whisper')) continue;
       const d = e.dist(p.pos);
       if (d < 14 && d < td) {
         td = d;
